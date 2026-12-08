@@ -10,6 +10,10 @@ class AbonoCreditoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (AbonoCredito::query()->exists()) {
+            return;
+        }
+
         $creditos = Credito::where('estado', 'parcial')->get();
         $metodos = ['efectivo', 'transferencia', 'punto'];
 

@@ -10,6 +10,10 @@ class TarjetaRegaloSeeder extends Seeder
 {
     public function run(): void
     {
+        if (TarjetaRegalo::query()->exists()) {
+            return;
+        }
+
         $clientes = Cliente::all();
 
         TarjetaRegalo::create([

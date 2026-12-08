@@ -12,6 +12,10 @@ class ComandaSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Comanda::query()->exists()) {
+            return;
+        }
+
         $jornadas = Jornada::orderBy('id')->get();
         $admin = Usuario::where('username', 'admin')->first();
         $recepcion = Usuario::where('username', 'recepcion')->first();

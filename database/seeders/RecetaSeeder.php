@@ -23,7 +23,7 @@ class RecetaSeeder extends Seeder
         ];
 
         foreach ($recetas as $r) {
-            Receta::firstOrCreate(['nombre' => $r['nombre']], ['descripcion' => $r['descripcion']]);
+            Receta::updateOrCreate(['nombre' => $r['nombre']], ['descripcion' => $r['descripcion']]);
         }
     }
 }

@@ -53,8 +53,8 @@ class PermisoSeeder extends Seeder
             ['codigo' => 'ver_auditoria', 'descripcion' => 'Ver auditoría'],
         ];
 
-        foreach ($permisos as $p) {
-            Permiso::create($p);
+        foreach ($permisos as $permiso) {
+            Permiso::updateOrCreate(['codigo' => $permiso['codigo']], $permiso);
         }
     }
 }

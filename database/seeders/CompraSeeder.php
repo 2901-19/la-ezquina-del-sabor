@@ -9,6 +9,10 @@ class CompraSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Compra::query()->exists()) {
+            return;
+        }
+
         $compras = [
             ['fecha_compra' => now()->subDays(4)->startOfDay(), 'total' => 67.50,  'referencia' => 'Proveedor Los Andes'],
             ['fecha_compra' => now()->subDays(3)->startOfDay(), 'total' => 45.00,  'referencia' => 'Distribuidora Central'],

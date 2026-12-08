@@ -9,6 +9,10 @@ class CompraDetalleSeeder extends Seeder
 {
     public function run(): void
     {
+        if (CompraDetalle::query()->exists()) {
+            return;
+        }
+
         // Compra 1: carne + pan
         CompraDetalle::create(['compra_id' => 1, 'materia_prima_id' => 1, 'cantidad' => 10.00, 'costo_unitario' => 4.50, 'costo_total' => 45.00]);
         CompraDetalle::create(['compra_id' => 1, 'materia_prima_id' => 2, 'cantidad' => 75.00, 'costo_unitario' => 0.30, 'costo_total' => 22.50]);

@@ -11,6 +11,10 @@ class CreditoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Credito::query()->exists()) {
+            return;
+        }
+
         $clientes = Cliente::all();
 
         // 3 créditos pendientes de comandas cerradas

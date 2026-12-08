@@ -32,7 +32,7 @@ class ConfiguracionSeeder extends Seeder
         ];
 
         foreach ($configs as $clave => $valor) {
-            Configuracion::create(['clave' => $clave, 'valor' => $valor]);
+            Configuracion::updateOrCreate(['clave' => $clave], ['valor' => $valor]);
         }
     }
 }

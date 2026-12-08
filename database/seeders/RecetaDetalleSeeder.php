@@ -17,12 +17,12 @@ class RecetaDetalleSeeder extends Seeder
         $detalles = [
             // Receta Hamburguesa Esquina: carne, pan, queso
             ['receta' => 'Receta Hamburguesa Esquina', 'materia' => 'Carne molida',    'cantidad' => 0.15],
-            ['receta' => 'Receta Hamburguesa Esquina', 'materia' => 'Pan de hamburguesa', 'cantidad' => 1.00],
+            ['receta' => 'Receta Hamburguesa Esquina', 'materia' => 'Pan artesanal', 'cantidad' => 1.00],
             ['receta' => 'Receta Hamburguesa Esquina', 'materia' => 'Queso amarillo',   'cantidad' => 0.03],
 
             // Receta Perro Caliente: salchicha, pan
             ['receta' => 'Receta Perro Caliente', 'materia' => 'Salchicha',           'cantidad' => 1.00],
-            ['receta' => 'Receta Perro Caliente', 'materia' => 'Pan de hamburguesa',   'cantidad' => 1.00],
+            ['receta' => 'Receta Perro Caliente', 'materia' => 'Pan artesanal',   'cantidad' => 1.00],
 
             // Receta Arepa Dominó: arepa, frijoles, queso
             ['receta' => 'Receta Arepa Dominó', 'materia' => 'Arepa',            'cantidad' => 1.00],
@@ -34,13 +34,13 @@ class RecetaDetalleSeeder extends Seeder
             ['receta' => 'Receta Arepa Reina Pepiada', 'materia' => 'Aguacate',    'cantidad' => 0.50],
 
             // Receta Papas Fritas: papas, aceite
-            ['receta' => 'Receta Papas Fritas', 'materia' => 'Papas',     'cantidad' => 0.20],
-            ['receta' => 'Receta Papas Fritas', 'materia' => 'Aceite',    'cantidad' => 0.05],
+            ['receta' => 'Receta Papas Fritas', 'materia' => 'Papas fritas',     'cantidad' => 0.20],
+            ['receta' => 'Receta Papas Fritas', 'materia' => 'Aceite vegetal',    'cantidad' => 0.05],
 
             // Receta Hamburguesa Especial: carne doble, tocineta, pan, queso
             ['receta' => 'Receta Hamburguesa Especial', 'materia' => 'Carne molida',    'cantidad' => 0.30],
             ['receta' => 'Receta Hamburguesa Especial', 'materia' => 'Tocineta',        'cantidad' => 0.05],
-            ['receta' => 'Receta Hamburguesa Especial', 'materia' => 'Pan de hamburguesa', 'cantidad' => 1.00],
+            ['receta' => 'Receta Hamburguesa Especial', 'materia' => 'Pan artesanal', 'cantidad' => 1.00],
             ['receta' => 'Receta Hamburguesa Especial', 'materia' => 'Queso amarillo',   'cantidad' => 0.04],
 
             // Receta Tocineta Extra: tocineta
@@ -55,7 +55,7 @@ class RecetaDetalleSeeder extends Seeder
             ['receta' => 'Receta Arepa Dominó Especial', 'materia' => 'Queso amarillo',  'cantidad' => 0.08],
 
             // Receta Refresco: refresco
-            ['receta' => 'Receta Refresco', 'materia' => 'Refresco', 'cantidad' => 1.00],
+            ['receta' => 'Receta Refresco', 'materia' => 'Refresco 500ml', 'cantidad' => 1.00],
         ];
 
         foreach ($detalles as $d) {
@@ -63,7 +63,7 @@ class RecetaDetalleSeeder extends Seeder
             $materiaId = $mp($d['materia']);
 
             if ($recetaId && $materiaId) {
-                RecetaDetalle::firstOrCreate(
+                RecetaDetalle::updateOrCreate(
                     ['receta_id' => $recetaId, 'materia_prima_id' => $materiaId],
                     ['cantidad_requerida' => $d['cantidad']]
                 );

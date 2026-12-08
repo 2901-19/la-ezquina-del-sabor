@@ -25,7 +25,7 @@ class MateriaPrimaSeeder extends Seeder
         ];
 
         foreach ($materias as $mp) {
-            MateriaPrima::create($mp);
+            MateriaPrima::updateOrCreate(['nombre' => $mp['nombre']], $mp);
         }
     }
 }

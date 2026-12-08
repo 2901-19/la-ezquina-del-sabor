@@ -10,6 +10,10 @@ class PagoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Pago::query()->exists()) {
+            return;
+        }
+
         $metodos = ['efectivo', 'transferencia', 'punto', 'tarjeta'];
         $cerradas = Comanda::where('estado_comanda', 'cerrada')->get();
 

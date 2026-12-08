@@ -10,6 +10,10 @@ class JornadaSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Jornada::query()->exists()) {
+            return;
+        }
+
         $admin = Usuario::where('username', 'admin')->first();
         $recepcion = Usuario::where('username', 'recepcion')->first();
 
