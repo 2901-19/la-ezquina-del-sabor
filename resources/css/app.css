@@ -770,3 +770,18 @@ table.dataTable thead th.sorting { cursor: default; }
 .permisos-tabs .nav-link { color: var(--muted); border: 0; border-bottom: 2px solid transparent; font-weight: 600; }
 .permisos-tabs .nav-link:hover { color: var(--accent-strong); }
 .permisos-tabs .nav-link.active { color: var(--accent-strong); background: transparent; border-bottom-color: var(--accent); }
+
+/* Aviso de receta sin ingredientes (alta de producto) */
+.alerta-receta {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--fg-2);
+  font-size: 12.5px;
+}
+.alerta-receta i { color: var(--warn); }

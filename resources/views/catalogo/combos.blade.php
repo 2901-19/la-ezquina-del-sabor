@@ -5,7 +5,7 @@
     <div>
         <p class="page-eyebrow">Catálogo</p>
         <h1 class="page-title">Combos</h1>
-        <p class="page-sub">Gestiona los combos del menú</p>
+        <p class="page-sub">Arma combos con varios productos y un descuento sobre la suma</p>
     </div>
     <div class="head-actions">
         <a href="{{ route('catalogo.productos.index') }}" class="btn-ghost-brand"><i class="bi bi-box-seam"></i> Productos</a>
@@ -25,7 +25,10 @@
             <tr>
                 <th>Nombre</th>
                 <th>Categoría</th>
+                <th class="col-num">Componentes</th>
+                <th class="col-num">Descuento</th>
                 <th class="col-num">Precio USD</th>
+                <th class="col-num">Precio Bs</th>
                 <th>Estado</th>
                 <th style="text-align:right">Acciones</th>
             </tr>
@@ -34,7 +37,7 @@
 </div>
 
 <div class="modal fade" id="modalCombo" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-xl">
         <div class="modal-content modal-surface">
             <form id="formCombo" class="ajax-form" method="POST" action="{{ route('catalogo.combos.store') }}">
                 @csrf
@@ -44,46 +47,211 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="field">
-                        <label class="label">Nombre <span class="req">*</span></label>
-                        <input type="text" name="nombre" class="input-brand" required pattern="[A-Za-záéíóúñÁÉÍÓÚÑ\s\-\.]+" minlength="2" maxlength="255" placeholder="Ej. Combo Especial">
+                    <div class="form-grid">
+                        <div>
+                            <div class="panel" style="margin-bottom:20px;">
+                                <div class="panel-head"><div class="panel-title">Datos del combo</div></div>
+                                <div class="panel-body">
+                                    <div class="field">
+                                        <label class="label">Nombre <span class="req">*</span></label>
+                                        <input type="text" name="nombre" id="fComboNombre" class="input-brand" required minlength="2" maxlength="255" placeholder="Ej. Combo Esquina">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Categoría <span class="req">*</span></label>
+                                        <select name="categoria_id" id="fComboCategoria" class="select-brand" required>
+                                            <option value="">Selecciona categoría</option>
+                                            @foreach($categorias as $cat)
+                                            <option value="{{ $cat->id }}">{{ $cat->nombre }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Descuento del combo (%) <span class="req">*</span></label>
+                                        <div class="input-margin">
+                                            <input type="number" name="porcentaje_descuento" id="fComboDescuento" class="input-brand padx-r" step="0.01" min="0" max="100" value="0" required>
+                                            <span class="post">%</span>
+                                        </div>
+                                        <p class="help-text">Se aplica sobre la suma de los componentes.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="panel">
+                                <div class="panel-head"><div class="panel-title">Resumen del precio</div></div>
+                                <div class="panel-body">
+                                    <div class="calc-box">
+                                        <div class="calc-row"><span class="k">Suma componentes:</span><span id="cSumaComponentes" class="v-usd">$ 0,00</span></div>
+                                        <div class="calc-row"><span class="k">Descuento:</span><span id="cDescuentoMonto" class="v-usd">$ 0,00</span></div>
+                                        <div class="calc-row precio"><span class="k">Precio combo:</span><span id="cPrecioCombo" class="v-usd">$ 0,00</span></div>
+                                        <div class="calc-bs accent" id="cPrecioComboBs">Bs 0,00</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="field">
-                        <label class="label">Categoría <span class="req">*</span></label>
-                        <select name="categoria_id" class="select-brand" required>
-                            <option value="">Selecciona categoría</option>
-                            @foreach($categorias as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->nombre }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label class="label">Precio USD <span class="req">*</span></label>
-                        <div class="input-money">
-                            <span class="pre">$</span>
-                            <input type="number" name="precio_usd" class="input-brand padx" step="0.01" min="0" value="0" required>
+
+                    <div class="panel" style="margin-top:20px;">
+                        <div class="panel-head">
+                            <div class="panel-title">Componentes del combo</div>
+                            <button type="button" class="btn-ghost-brand" id="btnAgregarComponente">
+                                <i class="bi bi-plus-lg"></i> Agregar componente
+                            </button>
+                        </div>
+                        <div class="panel-body">
+                            <table class="table" style="margin-bottom:0;">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th style="width:110px;">Cantidad</th>
+                                        <th class="col-num" style="width:120px;">Subtotal</th>
+                                        <th style="width:48px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="componentesBody"></tbody>
+                            </table>
+                            <p class="help-text" id="componentesVacio">Agrega al menos un producto al combo.</p>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer modal-footer-brand">
                     <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn-primary-brand">Guardar</button>
+                    <button type="submit" class="btn-primary-brand">Guardar combo</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<template id="componenteTemplate">
+    <tr class="componente-row">
+        <td>
+            <select class="select-brand input-componente" required>
+                <option value="">Selecciona producto</option>
+                @foreach($productos as $producto)
+                <option value="{{ $producto->id }}" data-precio="{{ $producto->precio_usd }}">{{ $producto->nombre }}</option>
+                @endforeach
+            </select>
+        </td>
+        <td>
+            <input type="number" class="input-brand input-cantidad" min="1" max="99" step="1" value="1" required>
+        </td>
+        <td class="col-num subtotal-componente">$ 0,00</td>
+        <td>
+            <button type="button" class="icon-btn del btn-quitar-componente" title="Quitar">
+                <i class="bi bi-trash3"></i>
+            </button>
+        </td>
+    </tr>
+</template>
 @endsection
+
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+var indiceComponente = 0;
+
+function recalcularCombo() {
+    var tbody = document.getElementById('componentesBody');
+    var filas = tbody ? tbody.querySelectorAll('.componente-row') : [];
+    var suma = 0;
+
+    filas.forEach(function (fila) {
+        var select = fila.querySelector('.input-componente');
+        var cantidad = parseInt(fila.querySelector('.input-cantidad').value, 10) || 0;
+        var opcion = select.options[select.selectedIndex];
+        var precio = opcion ? parseFloat(opcion.getAttribute('data-precio')) || 0 : 0;
+        var subtotal = precio * cantidad;
+
+        fila.querySelector('.subtotal-componente').textContent = '$ ' + subtotal.toFixed(2);
+        suma += subtotal;
+    });
+
+    var descuento = parseFloat(document.getElementById('fComboDescuento').value) || 0;
+    descuento = Math.min(Math.max(descuento, 0), 100);
+
+    var monto = suma * (descuento / 100);
+    var total = suma - monto;
+
+    document.getElementById('cSumaComponentes').textContent = '$ ' + suma.toFixed(2);
+    document.getElementById('cDescuentoMonto').textContent = '-$ ' + monto.toFixed(2);
+    document.getElementById('cPrecioCombo').textContent = '$ ' + total.toFixed(2);
+    document.getElementById('cPrecioComboBs').textContent = 'Bs ' + (total * window.TASA_BCV).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    var vacio = document.getElementById('componentesVacio');
+    if (vacio) vacio.style.display = filas.length ? 'none' : 'block';
+}
+
+function agregarComponente(productoId, cantidad) {
+    var template = document.getElementById('componenteTemplate');
+    var tbody = document.getElementById('componentesBody');
+    if (!template || !tbody) return;
+
+    var fila = template.content.firstElementChild.cloneNode(true);
+    var select = fila.querySelector('.input-componente');
+    var inputCantidad = fila.querySelector('.input-cantidad');
+
+    select.name = 'componentes[' + indiceComponente + '][producto_id]';
+    inputCantidad.name = 'componentes[' + indiceComponente + '][cantidad]';
+    indiceComponente++;
+
+    if (productoId) select.value = String(productoId);
+    if (cantidad) inputCantidad.value = cantidad;
+
+    select.addEventListener('change', recalcularCombo);
+    inputCantidad.addEventListener('input', recalcularCombo);
+    fila.querySelector('.btn-quitar-componente').addEventListener('click', function () {
+        fila.remove();
+        recalcularCombo();
+    });
+
+    tbody.appendChild(fila);
+    recalcularCombo();
+}
+
+window.cargarDetalleCombo = function (record) {
+    var tbody = document.getElementById('componentesBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+    indiceComponente = 0;
+
+    (record.componentes || []).forEach(function (componente) {
+        agregarComponente(componente.producto_id, componente.cantidad);
+    });
+
+    document.getElementById('fComboDescuento').value = record.porcentaje_descuento || 0;
+    recalcularCombo();
+};
+
+document.addEventListener('DOMContentLoaded', function () {
     initDataTable('tablaCombos', '{{ route("catalogo.combos.data") }}', [
         {data:'nombre',name:'nombre'},
         {data:'categoria.nombre',name:'categoria_id'},
+        {data:'combo_detalles_count',name:'combo_detalles_count',orderable:false,searchable:false},
+        {data:'descuento',name:'descuento',orderable:false,searchable:false,render:function (d) { return (parseFloat(d) || 0).toFixed(2) + ' %'; }},
         {data:'precio_usd',name:'precio_usd'},
-        {data:'activo',name:'activo'},
+        {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},
+        {data:'activo',name:'activo',orderable:false},
         {data:'acciones',name:'acciones',orderable:false,searchable:false}
     ]);
+
+    document.getElementById('btnAgregarComponente').addEventListener('click', function () {
+        agregarComponente();
+    });
+
+    document.getElementById('fComboDescuento').addEventListener('input', recalcularCombo);
+
+    document.getElementById('modalCombo').addEventListener('show.bs.modal', function () {
+        var form = this.querySelector('.ajax-form');
+        var esEdicion = /\d+$/.test(form.getAttribute('action'));
+
+        if (!esEdicion) {
+            document.getElementById('componentesBody').innerHTML = '';
+            indiceComponente = 0;
+            document.getElementById('fComboDescuento').value = 0;
+            agregarComponente();
+        }
+    });
 });
 </script>
 @endpush

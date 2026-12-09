@@ -146,9 +146,13 @@
                                         <select name="receta_id" id="fReceta" class="select-brand">
                                             <option value="">Sin receta vinculada</option>
                                             @foreach($recetas as $r)
-                                            <option value="{{ $r->id }}" data-costo="{{ $r->costo_total_usd }}">{{ $r->nombre }}</option>
+                                            <option value="{{ $r->id }}" data-costo="{{ $r->costo_total_usd }}" data-ingredientes="{{ $r->receta_detalles_count }}">{{ $r->nombre }}</option>
                                             @endforeach
                                         </select>
+                                        <p class="alerta-receta" id="avisoRecetaVacia" style="display:none;">
+                                            <i class="bi bi-exclamation-triangle"></i>
+                                            Esta receta no tiene ingredientes: el costo será $0,00 hasta que la completes.
+                                        </p>
                                     </div>
                                     <div class="field">
                                         <div class="switch-row">
@@ -234,6 +238,11 @@ function actualizarVinculoReceta() {
         chk.checked = true;
     }
     setCostoReceta(chk.checked);
+
+    var opcion = select.options[select.selectedIndex];
+    var sinIngredientes = opcion && opcion.getAttribute('data-ingredientes') === '0';
+    var aviso = document.getElementById('avisoRecetaVacia');
+    if (aviso) aviso.style.display = sinIngredientes ? 'flex' : 'none';
 }
 
 function setCostoReceta(usarReceta) {
