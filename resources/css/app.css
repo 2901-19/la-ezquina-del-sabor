@@ -751,3 +751,22 @@ table.dataTable thead th.sorting { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ============================================================
+   Permisos por rol
+   ============================================================ */
+.panel-sub { font-size: 12.5px; color: var(--muted); }
+.permiso-modulo + .permiso-modulo { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
+.permiso-modulo-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--meta);
+  padding: 10px 0 4px;
+}
+.permisos-tabs.nav-tabs { border-bottom: 1px solid var(--border); }
+.permisos-tabs .nav-link { color: var(--muted); border: 0; border-bottom: 2px solid transparent; font-weight: 600; }
+.permisos-tabs .nav-link:hover { color: var(--accent-strong); }
+.permisos-tabs .nav-link.active { color: var(--accent-strong); background: transparent; border-bottom-color: var(--accent); }

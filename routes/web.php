@@ -17,6 +17,7 @@ use App\Http\Controllers\Inventario\MovimientoInventarioController;
 use App\Http\Controllers\Jornada\AperturaController;
 use App\Http\Controllers\Jornada\CierreController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\Sistema\PermisoController;
 use App\Http\Controllers\Sistema\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -162,6 +163,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reportes/exportar/{tipo}', [ReporteController::class, 'exportar'])
             ->middleware('throttle:exportar')
             ->name('reportes.exportar');
+    });
+
+    // Sistema — permisos por rol
+    Route::middleware('permiso:gestionar_permisos')->group(function () {
+        Route::get('/sistema/permisos', [PermisoController::class, 'index'])->name('sistema.permisos.index');
+        Route::put('/sistema/permisos/{rol}', [PermisoController::class, 'update'])->name('sistema.permisos.update');
     });
 
     // Configuración

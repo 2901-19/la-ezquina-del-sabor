@@ -8,6 +8,11 @@
         <p class="page-sub">Gestiona los usuarios del sistema</p>
     </div>
     <div class="head-actions">
+        @can('permiso', 'gestionar_permisos')
+        <a href="{{ route('sistema.permisos.index') }}" class="btn-ghost-brand">
+            <i class="bi bi-shield-lock"></i> Permisos por rol
+        </a>
+        @endcan
         <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalUsuario">
             <i class="bi bi-person-plus"></i> Nuevo usuario
         </button>
