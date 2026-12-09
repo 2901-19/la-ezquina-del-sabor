@@ -37,3 +37,6 @@ test_cookies*.txt
 .impeccable/questions/
 .impeccable/live/
 # impeccable-ignore-end
+
+# Herramientas locales (goals)
+/.pi/
