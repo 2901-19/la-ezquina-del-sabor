@@ -26,7 +26,8 @@ class CompraCrudTest extends TestCase
         $role = Role::create(['nombre' => 'Admin', 'descripcion' => 'Admin']);
         $permisoVer = Permiso::create(['codigo' => 'ver_inventario', 'descripcion' => 'Ver inventario']);
         $permisoEditar = Permiso::create(['codigo' => 'editar_inventario', 'descripcion' => 'Gestionar inventario']);
-        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id]);
+        $permisoComprar = Permiso::create(['codigo' => 'comprar', 'descripcion' => 'Registrar compras']);
+        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id, $permisoComprar->id]);
 
         $this->user = Usuario::create([
             'rol_id' => $role->id,

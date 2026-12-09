@@ -23,7 +23,8 @@ class MermaCrudTest extends TestCase
         $role = Role::create(['nombre' => 'Admin', 'descripcion' => 'Admin']);
         $permisoVer = Permiso::create(['codigo' => 'ver_inventario', 'descripcion' => 'Ver inventario']);
         $permisoEditar = Permiso::create(['codigo' => 'editar_inventario', 'descripcion' => 'Gestionar inventario']);
-        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id]);
+        $permisoMerma = Permiso::create(['codigo' => 'registrar_merma', 'descripcion' => 'Registrar mermas']);
+        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id, $permisoMerma->id]);
 
         $this->user = Usuario::create([
             'rol_id' => $role->id,

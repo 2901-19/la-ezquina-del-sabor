@@ -29,31 +29,43 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Catálogo — ver_catalogo (lectura) + editar_catalogo (escritura)
+    // Catálogo — lectura
     Route::middleware('permiso:ver_catalogo')->group(function () {
         Route::get('/catalogo/productos', [ProductoController::class, 'index'])->name('catalogo.productos.index');
         Route::get('/catalogo/productos/data', [ProductoController::class, 'data'])->name('catalogo.productos.data');
+        Route::get('/catalogo/productos/{producto}', [ProductoController::class, 'show'])->name('catalogo.productos.show');
         Route::get('/catalogo/categorias', [CategoriaController::class, 'index'])->name('catalogo.categorias.index');
         Route::get('/catalogo/categorias/data', [CategoriaController::class, 'data'])->name('catalogo.categorias.data');
         Route::get('/catalogo/recetas', [RecetaController::class, 'index'])->name('catalogo.recetas.index');
         Route::get('/catalogo/recetas/data', [RecetaController::class, 'data'])->name('catalogo.recetas.data');
+        Route::get('/catalogo/recetas/{receta}', [RecetaController::class, 'show'])->name('catalogo.recetas.show');
         Route::get('catalogo/combos', [ComboController::class, 'index'])->name('catalogo.combos.index');
         Route::get('catalogo/combos/data', [ComboController::class, 'data'])->name('catalogo.combos.data');
     });
 
-    Route::middleware('permiso:editar_catalogo')->group(function () {
-        Route::resource('catalogo/productos', ProductoController::class)
-            ->except(['create', 'edit', 'index'])
-            ->names('catalogo.productos');
-        Route::resource('catalogo/categorias', CategoriaController::class)
-            ->except(['show', 'create', 'edit', 'index'])
-            ->names('catalogo.categorias');
-        Route::resource('catalogo/recetas', RecetaController::class)
-            ->except(['create', 'edit', 'index'])
-            ->names('catalogo.recetas');
+    // Catálogo — escritura granular por acción
+    Route::middleware('permiso:crear_catalogo')->group(function () {
+        Route::post('catalogo/productos', [ProductoController::class, 'store'])->name('catalogo.productos.store');
+        Route::post('catalogo/categorias', [CategoriaController::class, 'store'])->name('catalogo.categorias.store');
         Route::post('catalogo/combos', [ComboController::class, 'store'])->name('catalogo.combos.store');
-        Route::put('catalogo/combos/{combo}', [ComboController::class, 'update'])->name('catalogo.combos.update');
+    });
+
+    Route::middleware('permiso:editar_catalogo')->group(function () {
+        Route::match(['put', 'patch'], 'catalogo/productos/{producto}', [ProductoController::class, 'update'])->name('catalogo.productos.update');
+        Route::match(['put', 'patch'], 'catalogo/categorias/{categoria}', [CategoriaController::class, 'update'])->name('catalogo.categorias.update');
+        Route::match(['put', 'patch'], 'catalogo/combos/{combo}', [ComboController::class, 'update'])->name('catalogo.combos.update');
+    });
+
+    Route::middleware('permiso:eliminar_catalogo')->group(function () {
+        Route::delete('catalogo/productos/{producto}', [ProductoController::class, 'destroy'])->name('catalogo.productos.destroy');
+        Route::delete('catalogo/categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('catalogo.categorias.destroy');
         Route::delete('catalogo/combos/{combo}', [ComboController::class, 'destroy'])->name('catalogo.combos.destroy');
+    });
+
+    Route::middleware('permiso:editar_recetas')->group(function () {
+        Route::post('catalogo/recetas', [RecetaController::class, 'store'])->name('catalogo.recetas.store');
+        Route::match(['put', 'patch'], 'catalogo/recetas/{receta}', [RecetaController::class, 'update'])->name('catalogo.recetas.update');
+        Route::delete('catalogo/recetas/{receta}', [RecetaController::class, 'destroy'])->name('catalogo.recetas.destroy');
     });
 
     // Inventario
@@ -69,10 +81,16 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('permiso:editar_inventario')->group(function () {
-        Route::resource('inventario/materias-primas', MateriaPrimaController::class)
-            ->except(['show', 'create', 'edit', 'index'])
-            ->names('inventario.materias-primas');
+        Route::post('inventario/materias-primas', [MateriaPrimaController::class, 'store'])->name('inventario.materias-primas.store');
+        Route::match(['put', 'patch'], 'inventario/materias-primas/{materias_prima}', [MateriaPrimaController::class, 'update'])->name('inventario.materias-primas.update');
+        Route::delete('inventario/materias-primas/{materias_prima}', [MateriaPrimaController::class, 'destroy'])->name('inventario.materias-primas.destroy');
+    });
+
+    Route::middleware('permiso:comprar')->group(function () {
         Route::post('/inventario/compras', [CompraController::class, 'store'])->name('inventario.compras.store');
+    });
+
+    Route::middleware('permiso:registrar_merma')->group(function () {
         Route::post('/inventario/mermas', [MermaController::class, 'store'])->name('inventario.mermas.store');
     });
 
@@ -82,10 +100,16 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/clientes/data', [ClienteController::class, 'data'])->name('clientes.data');
     });
 
+    Route::middleware('permiso:crear_clientes')->group(function () {
+        Route::post('clientes', [ClienteController::class, 'store'])->name('clientes.store');
+    });
+
     Route::middleware('permiso:editar_clientes')->group(function () {
-        Route::resource('clientes', ClienteController::class)
-            ->except(['show', 'create', 'edit', 'index'])
-            ->names('clientes');
+        Route::match(['put', 'patch'], 'clientes/{cliente}', [ClienteController::class, 'update'])->name('clientes.update');
+    });
+
+    Route::middleware('permiso:eliminar_clientes')->group(function () {
+        Route::delete('clientes/{cliente}', [ClienteController::class, 'destroy'])->name('clientes.destroy');
     });
 
     // Usuarios

@@ -8,7 +8,7 @@ class UpdateRecetaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_catalogo');
+        return $this->user()->can('permiso', 'editar_recetas');
     }
 
     public function rules(): array

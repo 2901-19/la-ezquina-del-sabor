@@ -9,7 +9,7 @@ class StoreProductoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_catalogo');
+        return $this->user()->can('permiso', 'crear_catalogo');
     }
 
     public function rules(): array

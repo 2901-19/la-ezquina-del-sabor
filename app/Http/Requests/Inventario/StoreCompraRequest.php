@@ -8,7 +8,7 @@ class StoreCompraRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_inventario');
+        return $this->user()->can('permiso', 'comprar');
     }
 
     public function rules(): array

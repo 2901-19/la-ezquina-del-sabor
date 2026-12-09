@@ -8,7 +8,7 @@ class StoreClienteRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_clientes');
+        return $this->user()->can('permiso', 'crear_clientes');
     }
 
     public function rules(): array

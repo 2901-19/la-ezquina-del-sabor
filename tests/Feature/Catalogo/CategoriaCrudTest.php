@@ -21,8 +21,10 @@ class CategoriaCrudTest extends TestCase
 
         $role = Role::create(['nombre' => 'Admin', 'descripcion' => 'Admin']);
         $permisoVer = Permiso::create(['codigo' => 'ver_catalogo', 'descripcion' => 'Ver catálogo']);
+        $permisoCrear = Permiso::create(['codigo' => 'crear_catalogo', 'descripcion' => 'Crear catálogo']);
         $permisoEditar = Permiso::create(['codigo' => 'editar_catalogo', 'descripcion' => 'Editar catálogo']);
-        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id]);
+        $permisoEliminar = Permiso::create(['codigo' => 'eliminar_catalogo', 'descripcion' => 'Eliminar catálogo']);
+        $role->permisos()->sync([$permisoVer->id, $permisoCrear->id, $permisoEditar->id, $permisoEliminar->id]);
 
         $this->user = Usuario::create([
             'rol_id' => $role->id,

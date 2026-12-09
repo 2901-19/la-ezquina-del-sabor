@@ -23,8 +23,8 @@ class RecetaCrudTest extends TestCase
 
         $role = Role::create(['nombre' => 'Admin', 'descripcion' => 'Admin']);
         $permisoVer = Permiso::create(['codigo' => 'ver_catalogo', 'descripcion' => 'Ver catálogo']);
-        $permisoEditar = Permiso::create(['codigo' => 'editar_catalogo', 'descripcion' => 'Editar catálogo']);
-        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id]);
+        $permisoRecetas = Permiso::create(['codigo' => 'editar_recetas', 'descripcion' => 'Gestionar recetas']);
+        $role->permisos()->sync([$permisoVer->id, $permisoRecetas->id]);
 
         $this->user = Usuario::create([
             'rol_id' => $role->id,
