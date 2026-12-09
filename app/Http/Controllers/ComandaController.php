@@ -2,33 +2,76 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Comandas\StoreComandaRequest;
+use App\Models\Categoria;
+use App\Models\Cliente;
 use App\Models\Comanda;
+use App\Models\ComandaDetalle;
 use App\Models\Jornada;
+use App\Models\Producto;
+use App\Services\ComandaService;
 use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
 
 class ComandaController extends Controller
 {
+    public function __construct(private ComandaService $comandas) {}
+
+    /**
+     * POS de toma de pedido.
+     */
     public function index()
     {
-        return view('comandas.index');
+        $categorias = Categoria::where('activa', true)->orderBy('nombre')->get();
+        $productos = Producto::where('activo', true)
+            ->orderBy('nombre')
+            ->get(['id', 'categoria_id', 'nombre', 'precio_usd', 'es_combo']);
+        $clientes = Cliente::orderBy('nombre')->get(['id', 'nombre', 'telefono']);
+        $jornadaAbierta = Jornada::where('estado', 'abierta')->exists();
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
+
+        return view('comandas.index', compact('categorias', 'productos', 'clientes', 'jornadaAbierta', 'tasaBcv'));
+    }
+
+    /**
+     * Listado de comandas (pedidos activos / histórico).
+     */
+    public function pedidos(Request $request)
+    {
+        return view('comandas.pedidos', [
+            'estado' => $request->string('estado')->toString(),
+        ]);
     }
 
     public function data(Request $request)
     {
         $comandas = Comanda::with('cliente')
-            ->select('id', 'numero_correlativo_diario', 'cliente_id', 'estado_comanda', 'total_usd', 'total_ve', 'fecha_creacion');
+            ->select('id', 'numero_correlativo_diario', 'cliente_id', 'nombre_cliente_temporal', 'estado_comanda', 'total_usd', 'total_ve', 'fecha_creacion');
+
+        if ($request->filled('estado')) {
+            $comandas->where('estado_comanda', $request->string('estado'));
+        }
 
         return datatables()->eloquent($comandas)
             ->filterColumn('cliente_id', function ($query, $keyword) {
-                $query->whereHas('cliente', function ($q) use ($keyword) {
-                    $q->where('nombre', 'ilike', "%{$keyword}%");
+                $query->where(function ($q) use ($keyword) {
+                    $q->whereHas('cliente', fn ($cliente) => $cliente->where('nombre', 'ilike', "%{$keyword}%"))
+                        ->orWhere('nombre_cliente_temporal', 'ilike', "%{$keyword}%");
                 });
             })
-            ->addColumn('acciones', function ($comanda) {
-                return '<div class="row-actions">
-                    <button class="icon-btn" data-act="ver" data-id="'.$comanda->id.'" title="Ver"><i class="bi bi-eye"></i></button>
-                </div>';
+            ->addColumn('cliente', function (Comanda $comanda) {
+                return $comanda->cliente?->nombre
+                    ?? $comanda->nombre_cliente_temporal
+                    ?? 'Sin cliente';
+            })
+            ->addColumn('acciones', function (Comanda $comanda) {
+                $acciones = '<button class="icon-btn" data-act="ver" data-id="'.$comanda->id.'" title="Ver"><i class="bi bi-eye"></i></button>';
+
+                if (auth()->user()?->can('permiso', 'marcar_entrega') && $comanda->estado_comanda !== 'cerrada') {
+                    $acciones .= '<button class="icon-btn" data-act="entregar-comanda" data-id="'.$comanda->id.'" title="Entregar"><i class="bi bi-check2-square"></i></button>';
+                }
+
+                return '<div class="row-actions">'.$acciones.'</div>';
             })
             ->rawColumns(['acciones'])
             ->make(true);
@@ -45,40 +88,116 @@ class ComandaController extends Controller
         return response()->json($comanda);
     }
 
-    public function store(Request $request)
+    public function store(StoreComandaRequest $request)
+    {
+        $comanda = $this->comandas->crearComandaConLineas(
+            $request->validated(),
+            $request->input('lineas', [])
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' creada exitosamente.',
+            'data' => [
+                'id' => $comanda->id,
+                'numero' => (int) $comanda->numero_correlativo_diario,
+                'total_usd' => (float) $comanda->total_usd,
+                'total_ve' => (float) $comanda->total_ve,
+            ],
+        ]);
+    }
+
+    public function cambiarEstado(Request $request, Comanda $comanda)
     {
         $validated = $request->validate([
-            'cliente_id' => 'nullable|integer|exists:clientes,id',
-            'nombre_cliente_temporal' => 'nullable|string|max:255',
-            'telefono_delivery' => 'nullable|string|max:20',
-            'notas_generales' => 'nullable|string|max:500',
+            'estado' => 'required|in:montar,entrega,cobrar,cerrada',
         ]);
 
-        $jornada = Jornada::where('estado', 'abierta')->latest()->first();
+        $comanda = $this->comandas->cambiarEstado($comanda, $validated['estado']);
 
-        if (! $jornada) {
-            return response()->json(['success' => false, 'message' => 'No hay jornada abierta. Debe abrir una jornada antes de crear comandas.'], 422);
+        return response()->json([
+            'success' => true,
+            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' ahora está en '.$comanda->estado_comanda.'.',
+            'data' => [
+                'estado' => $comanda->estado_comanda,
+                'faltantes_stock' => $comanda->getAttribute('faltantes_stock') ?? [],
+            ],
+        ]);
+    }
+
+    public function entregarLinea(Comanda $comanda, ComandaDetalle $linea)
+    {
+        $linea = $this->comandas->marcarLineaEntregada($comanda, $linea);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Producto entregado.',
+            'data' => ['id' => $linea->id, 'entregado' => $linea->entregado],
+        ]);
+    }
+
+    public function buscar(Request $request)
+    {
+        $texto = trim($request->string('q')->toString());
+
+        if ($texto === '') {
+            return response()->json(['success' => true, 'data' => []]);
         }
 
-        $comanda = Comanda::create([
-            'jornada_id' => $jornada->id,
-            'cliente_id' => $validated['cliente_id'] ?? null,
-            'usuario_id' => auth()->id(),
-            'tasa_bcv_aplicada' => app(TasaBcvService::class)->getTasaActual(),
-            'numero_correlativo_diario' => Comanda::where('jornada_id', $jornada->id)->count() + 1,
-            'nombre_cliente_temporal' => $validated['nombre_cliente_temporal'] ?? null,
-            'telefono_delivery' => $validated['telefono_delivery'] ?? null,
-            'notas_generales' => $validated['notas_generales'] ?? null,
-            'estado_comanda' => 'montar',
-            'total_usd' => 0,
-            'total_ve' => 0,
-        ]);
+        $comandas = Comanda::with('cliente')
+            ->where('estado_comanda', '!=', 'cerrada')
+            ->where(function ($query) use ($texto) {
+                if (ctype_digit($texto)) {
+                    $query->where('numero_correlativo_diario', (int) $texto);
+                }
 
-        return response()->json(['success' => true, 'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' creada exitosamente.']);
+                $query->orWhere('nombre_cliente_temporal', 'ilike', "%{$texto}%")
+                    ->orWhere('descripcion_cliente', 'ilike', "%{$texto}%")
+                    ->orWhereHas('cliente', fn ($cliente) => $cliente->where('nombre', 'ilike', "%{$texto}%"));
+            })
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get()
+            ->map(fn (Comanda $comanda) => [
+                'id' => $comanda->id,
+                'numero' => $comanda->numero_correlativo_diario,
+                'cliente' => $comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal ?? 'Sin cliente',
+                'estado' => $comanda->estado_comanda,
+                'total_usd' => (float) $comanda->total_usd,
+            ]);
+
+        return response()->json(['success' => true, 'data' => $comandas]);
     }
 
     public function cocina()
     {
         return view('comandas.cocina');
+    }
+
+    public function cocinaData()
+    {
+        $comandas = Comanda::with(['cliente', 'comandaDetalles.producto'])
+            ->whereIn('estado_comanda', ['montar', 'entrega', 'cobrar'])
+            ->orderBy('fecha_creacion')
+            ->get()
+            ->map(fn (Comanda $comanda) => [
+                'id' => $comanda->id,
+                'numero' => $comanda->numero_correlativo_diario,
+                'cliente' => $comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal ?? 'Sin cliente',
+                'estado' => $comanda->estado_comanda,
+                'minutos' => (int) $comanda->fecha_creacion?->diffInMinutes(now()),
+                'telefono' => $comanda->telefono_delivery,
+                'notas' => $comanda->notas_generales,
+                'detalles' => $comanda->comandaDetalles->map(fn ($detalle) => [
+                    'id' => $detalle->id,
+                    'producto' => $detalle->producto?->nombre,
+                    'cantidad' => $detalle->cantidad,
+                    'tipo_entrega' => $detalle->tipo_entrega,
+                    'nota' => $detalle->nota_producto,
+                    'entregado' => (bool) $detalle->entregado,
+                ])->values(),
+            ]);
+
+        return response()->json(['success' => true, 'data' => $comandas]);
     }
 }

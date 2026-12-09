@@ -25,11 +25,11 @@ class ComandaSeeder extends Seeder
         $entregas = ['comer_aqui', 'llevar', 'delivery'];
         $mesas = ['Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5'];
 
-        $num = 1;
-        // Distribute 25 orders across 5 jornadas
+        // Distribute 25 orders across 5 jornadas (correlativo reinicia por jornada)
         $dist = [5, 5, 5, 5, 5]; // 5 per jornada
 
         foreach ($jornadas as $jIdx => $jornada) {
+            $num = 1;
             $count = $dist[$jIdx];
             for ($i = 0; $i < $count; $i++) {
                 $estado = $jornada->estado === 'cerrada' ? 'cerrada' : $estados[array_rand($estados)];
@@ -44,7 +44,7 @@ class ComandaSeeder extends Seeder
                     'cliente_id' => $cliente->id,
                     'usuario_id' => $usuario->id,
                     'tasa_bcv_aplicada' => $jornada->tasa_bcv_apertura,
-                    'numero_correlativo_diario' => str_pad($num, 3, '0', STR_PAD_LEFT),
+                    'numero_correlativo_diario' => $num,
                     'nombre_cliente_temporal' => null,
                     'telefono_delivery' => $tipoEntrega === 'delivery' ? $cliente->telefono : null,
                     'estado_comanda' => $estado,
@@ -57,5 +57,13 @@ class ComandaSeeder extends Seeder
                 $num++;
             }
         }
+
+        // El contador de la jornada continúa desde la última comanda sembrada.
+        Jornada::all()->each(function (Jornada $jornada) {
+            $jornada->update([
+                'ultimo_numero_comanda' => (int) Comanda::where('jornada_id', $jornada->id)
+                    ->max('numero_correlativo_diario'),
+            ]);
+        });
     }
 }

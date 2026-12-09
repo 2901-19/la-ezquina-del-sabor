@@ -1,0 +1,193 @@
+import Alpine from 'alpinejs';
+
+window.Alpine = Alpine;
+
+/**
+ * POS de toma de pedido.
+ *
+ * Cada línea del carrito mantiene su propio tipo de entrega y nota (FR-005,
+ * FR-006, FR-008). El precio se congela al agregar el producto y el backend
+ * vuelve a congelarlo al guardar (ComandaService).
+ */
+Alpine.data('posApp', (config) => ({
+    productos: config.productos ?? [],
+    clientes: config.clientes ?? [],
+    busqueda: '',
+    categoria: '',
+    carrito: [],
+    clienteId: '',
+    nombreTemporal: '',
+    telefono: '',
+    notas: '',
+    enviando: false,
+
+    init() {
+        this.resetFormulario();
+
+        // Al elegir un cliente registrado se sugiere su teléfono (editable).
+        this.$watch('clienteId', (valor) => {
+            const cliente = this.clientes.find((item) => String(item.id) === String(valor));
+            this.telefono = cliente ? (cliente.telefono ?? '') : '';
+        });
+    },
+
+    get filtrados() {
+        const texto = this.busqueda.trim().toLowerCase();
+
+        return this.productos.filter((producto) => {
+            const coincideCategoria = !this.categoria || String(producto.categoria_id) === String(this.categoria);
+            const coincideTexto = !texto || producto.nombre.toLowerCase().includes(texto);
+
+            return coincideCategoria && coincideTexto;
+        });
+    },
+
+    get totalUsd() {
+        return this.carrito.reduce((total, linea) => total + linea.precio_usd * linea.cantidad, 0);
+    },
+
+    get totalBs() {
+        return this.totalUsd * config.tasa;
+    },
+
+    get hayDelivery() {
+        return this.carrito.some((linea) => linea.tipo_entrega === 'delivery');
+    },
+
+    get puedeGuardar() {
+        if (this.enviando || this.carrito.length === 0) {
+            return false;
+        }
+
+        if (!this.clienteId && this.nombreTemporal.trim() === '') {
+            return false;
+        }
+
+        if (this.hayDelivery && this.telefono.trim() === '') {
+            return false;
+        }
+
+        return true;
+    },
+
+    agregar(producto) {
+        const existente = this.carrito.find((linea) => linea.producto_id === producto.id && linea.nota === '');
+
+        if (existente) {
+            existente.cantidad++;
+
+            return;
+        }
+
+        this.carrito.push({
+            producto_id: producto.id,
+            nombre: producto.nombre,
+            precio_usd: Number(producto.precio_usd),
+            cantidad: 1,
+            tipo_entrega: 'comer_aqui',
+            nota: '',
+        });
+    },
+
+    quitar(indice) {
+        this.carrito.splice(indice, 1);
+    },
+
+    cambiarCantidad(indice, delta) {
+        const linea = this.carrito[indice];
+
+        if (!linea) {
+            return;
+        }
+
+        linea.cantidad = Math.min(99, Math.max(1, linea.cantidad + delta));
+    },
+
+    vaciar() {
+        this.carrito = [];
+    },
+
+    resetFormulario() {
+        this.carrito = [];
+        this.clienteId = '';
+        this.nombreTemporal = '';
+        this.telefono = '';
+        this.notas = '';
+    },
+
+    formatoUsd(valor) {
+        return '$ ' + Number(valor).toFixed(2);
+    },
+
+    formatoBs(valor) {
+        return 'Bs ' + Number(valor).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    async guardar() {
+        if (!this.puedeGuardar) {
+            return;
+        }
+
+        this.enviando = true;
+
+        const token = document.querySelector('meta[name="csrf-token"]');
+        const payload = {
+            cliente_id: this.clienteId || null,
+            nombre_cliente_temporal: this.clienteId ? null : this.nombreTemporal.trim(),
+            telefono_delivery: this.telefono.trim() || null,
+            notas_generales: this.notas.trim() || null,
+            lineas: this.carrito.map((linea) => ({
+                producto_id: linea.producto_id,
+                cantidad: linea.cantidad,
+                tipo_entrega: linea.tipo_entrega,
+                nota: linea.nota.trim() || null,
+            })),
+        };
+
+        try {
+            const response = await fetch(config.storeUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const body = await response.json();
+
+            if (response.status === 422) {
+                const mensajes = body.errors ? Object.values(body.errors).flat().join('\n') : 'Revisa los datos.';
+                window.Swal.fire({ icon: 'error', title: 'No se pudo crear la comanda', text: mensajes });
+
+                return;
+            }
+
+            if (!response.ok) {
+                window.Swal.fire({ icon: 'error', title: 'Error', text: body.message || 'Ocurrió un error inesperado.' });
+
+                return;
+            }
+
+            const numero = String(body.data.numero).padStart(3, '0');
+
+            window.Swal.fire({
+                icon: 'success',
+                title: 'Comanda #' + numero,
+                html: 'Total: <strong>' + this.formatoUsd(body.data.total_usd) + '</strong><br>' + this.formatoBs(body.data.total_ve),
+                confirmButtonText: 'Nueva comanda',
+            });
+
+            this.resetFormulario();
+        } catch (error) {
+            window.Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo conectar con el servidor.' });
+        } finally {
+            this.enviando = false;
+        }
+    },
+}));
+
+Alpine.start();

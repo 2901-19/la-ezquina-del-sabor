@@ -1,109 +1,188 @@
 @extends('layouts.app')
-@section('title', 'Comandas')
+@section('title', 'Nueva comanda')
 @section('content')
 <div class="page-head">
     <div>
         <p class="page-eyebrow">Operación</p>
-        <h1 class="page-title">Comandas</h1>
-        <p class="page-sub">Gestiona las comandas del sistema</p>
+        <h1 class="page-title">Nueva comanda</h1>
+        <p class="page-sub">Toma el pedido y envíalo a cocina</p>
     </div>
     <div class="head-actions">
-        <a href="{{ route('cocina.index') }}" class="btn-ghost-brand"><i class="bi bi-chef-hat"></i> Cocina</a>
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalComanda"><i class="bi bi-plus-lg"></i> Nueva comanda</button>
+        <a href="{{ route('comandas.pedidos') }}" class="btn-ghost-brand"><i class="bi bi-journal-text"></i> Pedidos</a>
     </div>
 </div>
 
-<div class="filter-card">
-    <div class="search-box">
-        <input type="text" id="buscar" placeholder="Buscar comanda…" class="input-brand" aria-label="Buscar comanda" />
-    </div>
-    <div class="filter-selects">
-        <select class="select-brand" id="filtroEstado" aria-label="Filtrar por estado">
-            <option value="">Todos los estados</option>
-            <option value="montar">Montar</option>
-            <option value="entrega">Entrega</option>
-            <option value="cobrar">Cobrar</option>
-            <option value="cerrada">Cerrada</option>
-        </select>
-    </div>
-</div>
+@include('comandas._tabs', ['tab' => 'nuevo'])
 
-<div class="table-panel">
-    <table class="table display" id="tablaComandas" style="width:100%">
-        <thead>
-            <tr>
-                <th>Número</th>
-                <th>Cliente</th>
-                <th>Estado</th>
-                <th class="col-num">Total USD</th>
-                <th class="col-num">Total Bs</th>
-                <th>Fecha</th>
-                <th style="text-align:right">Acciones</th>
-            </tr>
-        </thead>
-    </table>
-</div>
-
-<div class="modal fade" id="modalComanda" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content modal-surface">
-            <form id="formComanda" class="ajax-form" method="POST" action="{{ route('comandas.store') }}">
-                @csrf
-                <input type="hidden" name="_method" value="POST">
-                <div class="modal-header modal-header-brand">
-                    <h5 class="modal-title">Nueva comanda</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="field">
-                        <label class="label">Nombre del cliente (temporal)</label>
-                        <input type="text" name="nombre_cliente_temporal" class="input-brand" maxlength="255" placeholder="Si no está registrado">
-                        <span class="help">Cliente ocasional sin registro</span>
-                    </div>
-                    <div class="field">
-                        <label class="label">Teléfono delivery</label>
-                        <input type="text" name="telefono_delivery" class="input-brand" maxlength="20" pattern="[0-9+\-\s]+">
-                    </div>
-                    <div class="field">
-                        <label class="label">Notas</label>
-                        <textarea name="notas_generales" class="textarea-brand" rows="2" maxlength="500" placeholder="Instrucciones especiales…"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer modal-footer-brand">
-                    <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn-primary-brand">Crear comanda</button>
-                </div>
-            </form>
-        </div>
+@if (! $jornadaAbierta)
+    <div class="alerta-receta" style="margin-top:16px;">
+        <i class="bi bi-exclamation-triangle"></i>
+        No hay jornada abierta. Abre la jornada antes de tomar pedidos.
     </div>
-</div>
+@endif
 
-<div class="modal fade" id="modalVerComanda" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
-        <div class="modal-content modal-surface">
-            <div class="modal-header modal-header-brand">
-                <h5 class="modal-title" id="verComandaTitle">Comanda #000</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<div class="pos-layout" x-cloak
+     x-data="posApp({
+        productos: @js($productos),
+        clientes: @js($clientes),
+        tasa: {{ (float) $tasaBcv }},
+        storeUrl: '{{ route('comandas.store') }}'
+     })">
+
+    {{-- Catálogo --}}
+    <section class="pos-catalog panel">
+        <div class="pos-toolbar">
+            <div class="search-box">
+                <input type="search" class="input-brand" placeholder="Buscar producto…"
+                       aria-label="Buscar producto" x-model="busqueda">
             </div>
-            <div class="modal-body" id="verComandaBody"></div>
-            <div class="modal-footer modal-footer-brand">
-                <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cerrar</button>
+            <div class="pos-chips" role="group" aria-label="Filtrar por categoría">
+                <button type="button" class="pos-chip" :class="{ 'active': categoria === '' }"
+                        @click="categoria = ''">Todos</button>
+                @foreach ($categorias as $categoria)
+                    <button type="button" class="pos-chip"
+                            :class="{ 'active': categoria === '{{ $categoria->id }}' }"
+                            @click="categoria = '{{ $categoria->id }}'">{{ $categoria->nombre }}</button>
+                @endforeach
             </div>
         </div>
-    </div>
+
+        <div class="pos-grid-wrap">
+            <div class="pos-grid">
+                <template x-for="producto in filtrados" :key="producto.id">
+                    <button type="button" class="product-card" @click="agregar(producto)"
+                            :aria-label="'Agregar ' + producto.nombre">
+                        <span class="product-card-name" x-text="producto.nombre"></span>
+                        <span class="product-card-price" x-text="formatoBs(producto.precio_usd * {{ (float) $tasaBcv }})"></span>
+                        <span class="product-card-usd" x-text="formatoUsd(producto.precio_usd)"></span>
+                    </button>
+                </template>
+
+                <div class="pos-empty" x-show="filtrados.length === 0">
+                    <i class="bi bi-search"></i>
+                    <p>No hay productos que mostrar</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Carrito --}}
+    <aside class="pos-cart panel">
+        <div class="panel-head">
+            <div class="panel-title"><i class="bi bi-cart3"></i> Carrito</div>
+            <div class="pos-cart-actions">
+                <span class="badge text-bg-light" x-text="carrito.length + ' línea(s)'"></span>
+                <button type="button" class="icon-btn" title="Vaciar carrito" @click="vaciar()" x-show="carrito.length">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="panel-body pos-cart-body">
+            <div class="field">
+                <label class="label">Cliente</label>
+                <select class="select-brand" x-model="clienteId" aria-label="Cliente registrado">
+                    <option value="">Cliente ocasional</option>
+                    <template x-for="cliente in clientes" :key="cliente.id">
+                        <option :value="String(cliente.id)" x-text="cliente.nombre"></option>
+                    </template>
+                </select>
+            </div>
+
+            <div class="field" x-show="!clienteId">
+                <label class="label">Nombre del cliente <span class="req">*</span></label>
+                <input type="text" class="input-brand" maxlength="255" x-model="nombreTemporal"
+                       placeholder="Ej. Mesa 3 / Pedro">
+            </div>
+
+            <div class="field" x-show="clienteId">
+                <label class="label">Teléfono delivery</label>
+                <input type="tel" class="input-brand" maxlength="20" x-model="telefono">
+            </div>
+
+            <div class="field" x-show="!clienteId && hayDelivery">
+                <label class="label">Teléfono delivery <span class="req">*</span></label>
+                <input type="tel" class="input-brand" maxlength="20" x-model="telefono">
+            </div>
+
+            <div class="pos-cart-items">
+                <template x-for="(linea, indice) in carrito" :key="indice">
+                    <div class="cart-item">
+                        <div class="cart-item-top">
+                            <span class="cart-item-name" x-text="linea.nombre"></span>
+                            <span class="cart-item-subtotal" x-text="formatoUsd(linea.precio_usd * linea.cantidad)"></span>
+                        </div>
+
+                        <div class="cart-item-controls">
+                            <div class="qty-group">
+                                <button type="button" class="qty-btn" @click="cambiarCantidad(indice, -1)"
+                                        :disabled="linea.cantidad <= 1" aria-label="Reducir cantidad">
+                                    <i class="bi bi-dash"></i>
+                                </button>
+                                <span class="qty-value" x-text="linea.cantidad"></span>
+                                <button type="button" class="qty-btn" @click="cambiarCantidad(indice, 1)"
+                                        aria-label="Aumentar cantidad">
+                                    <i class="bi bi-plus"></i>
+                                </button>
+                            </div>
+
+                            <select class="select-brand select-sm" x-model="linea.tipo_entrega"
+                                    aria-label="Tipo de entrega">
+                                <option value="comer_aqui">Comer aquí</option>
+                                <option value="llevar">Llevar</option>
+                                <option value="delivery">Delivery</option>
+                            </select>
+
+                            <button type="button" class="icon-btn del" @click="quitar(indice)" title="Quitar">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </div>
+
+                        <input type="text" class="input-brand input-sm" maxlength="255" x-model="linea.nota"
+                               placeholder="Nota: sin cebolla…" aria-label="Nota del producto">
+                    </div>
+                </template>
+
+                <div class="pos-empty" x-show="carrito.length === 0">
+                    <i class="bi bi-cart-x"></i>
+                    <p>Carrito vacío</p>
+                    <small>Haz clic en un producto para agregarlo</small>
+                </div>
+            </div>
+
+            <div class="field">
+                <label class="label">Notas generales</label>
+                <textarea class="textarea-brand" rows="2" maxlength="500" x-model="notas"
+                          placeholder="Instrucciones del pedido…"></textarea>
+            </div>
+        </div>
+
+        <div class="pos-cart-footer">
+            <div class="pos-totals">
+                <div class="total-row">
+                    <span>Total</span>
+                    <span x-text="formatoUsd(totalUsd)"></span>
+                </div>
+                <div class="total-row total-bs">
+                    <span>Bolívares</span>
+                    <span x-text="formatoBs(totalBs)"></span>
+                </div>
+            </div>
+
+            <button type="button" class="btn-primary-brand pos-submit"
+                    :disabled="!puedeGuardar" @click="guardar()">
+                <span x-show="enviando" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span x-text="enviando ? 'Guardando…' : 'Crear comanda'"></span>
+            </button>
+
+            <p class="help-text" x-show="carrito.length > 0 && !puedeGuardar">
+                Indica el cliente<span x-show="hayDelivery"> y el teléfono de delivery</span> para continuar.
+            </p>
+        </div>
+    </aside>
 </div>
 @endsection
+
 @push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    initDataTable('tablaComandas', '{{ route("comandas.data") }}', [
-        {data:'numero_correlativo_diario',name:'numero_correlativo_diario'},
-        {data:'cliente.nombre',name:'cliente_id'},{data:'estado_comanda',name:'estado_comanda'},
-        {data:'total_usd',name:'total_usd'},{data:'total_ve',name:'total_ve'},
-        {data:'fecha_creacion',name:'fecha_creacion',render:function(d){return formatDate(d);}},{data:'acciones',name:'acciones',orderable:false,searchable:false}
-    ], {
-        '#filtroEstado': 2
-    });
-});
-</script>
+    @vite(['resources/js/pos.js'])
 @endpush

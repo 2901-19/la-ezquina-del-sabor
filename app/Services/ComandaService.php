@@ -4,50 +4,162 @@ namespace App\Services;
 
 use App\Models\Comanda;
 use App\Models\ComandaDetalle;
+use App\Models\Jornada;
 use App\Models\Producto;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ComandaService
 {
-    public function crearComanda(array $data): Comanda
+    /**
+     * Crea la comanda con sus líneas de forma atómica y asigna el correlativo
+     * de la jornada bloqueando la fila para evitar números repetidos.
+     */
+    public function crearComandaConLineas(array $data, array $lineas): Comanda
     {
-        return Comanda::create([
-            'jornada_id' => $data['jornada_id'],
-            'cliente_id' => $data['cliente_id'] ?? null,
-            'usuario_id' => $data['usuario_id'],
-            'tasa_bcv_aplicada' => $data['tasa_bcv_aplicada'],
-            'numero_correlativo_diario' => $data['numero_correlativo_diario'],
-            'nombre_cliente_temporal' => $data['nombre_cliente_temporal'] ?? null,
-            'descripcion_cliente' => $data['descripcion_cliente'] ?? null,
-            'telefono_delivery' => $data['telefono_delivery'] ?? null,
-            'estado_comanda' => 'montar',
-            'total_usd' => 0,
-            'total_ve' => 0,
-            'notas_generales' => $data['notas_generales'] ?? null,
-        ]);
+        return DB::transaction(function () use ($data, $lineas) {
+            $jornada = Jornada::where('estado', 'abierta')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $jornada) {
+                throw ValidationException::withMessages([
+                    'jornada' => 'No hay jornada abierta. Debe abrir una jornada antes de crear comandas.',
+                ]);
+            }
+
+            $tasa = app(TasaBcvService::class)->getTasaActual();
+
+            $comanda = Comanda::create([
+                'jornada_id' => $jornada->id,
+                'cliente_id' => $data['cliente_id'] ?? null,
+                'usuario_id' => auth()->id(),
+                'tasa_bcv_aplicada' => $tasa,
+                'numero_correlativo_diario' => $this->siguienteCorrelativo($jornada),
+                'nombre_cliente_temporal' => $data['nombre_cliente_temporal'] ?? null,
+                'telefono_delivery' => $data['telefono_delivery'] ?? null,
+                'notas_generales' => $data['notas_generales'] ?? null,
+                'estado_comanda' => 'montar',
+                'total_usd' => 0,
+                'total_ve' => 0,
+            ]);
+
+            foreach ($lineas as $linea) {
+                $this->agregarProducto(
+                    $comanda,
+                    (int) $linea['producto_id'],
+                    (int) $linea['cantidad'],
+                    $linea['tipo_entrega'],
+                    $linea['nota'] ?? null
+                );
+            }
+
+            $this->calcularTotales($comanda, $tasa);
+
+            return $comanda->fresh(['comandaDetalles.producto']);
+        });
+    }
+
+    /**
+     * Contador real de la jornada: se incrementa siempre, así que borrar una
+     * comanda no reutiliza su número. La fila de la jornada ya viene bloqueada.
+     */
+    public function siguienteCorrelativo(Jornada $jornada): int
+    {
+        $jornada->increment('ultimo_numero_comanda');
+
+        return (int) $jornada->fresh()->ultimo_numero_comanda;
     }
 
     public function agregarProducto(Comanda $comanda, int $productoId, int $cantidad, string $tipoEntrega, ?string $nota): ComandaDetalle
     {
         $producto = Producto::findOrFail($productoId);
-        $precioUsd = $producto->precio_usd;
 
         return ComandaDetalle::create([
             'comanda_id' => $comanda->id,
             'producto_id' => $productoId,
             'cantidad' => $cantidad,
-            'precio_unitario_usd' => $precioUsd,
+            'precio_unitario_usd' => $producto->precio_usd,
             'tipo_entrega' => $tipoEntrega,
             'entregado' => false,
             'nota_producto' => $nota,
         ]);
     }
 
+    /**
+     * Transiciones permitidas. `cerrada` exige pago registrado (FR-013).
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const TRANSICIONES = [
+        'montar' => ['entrega'],
+        'entrega' => ['cobrar'],
+        'cobrar' => ['cerrada'],
+        'cerrada' => [],
+    ];
+
+    public function cambiarEstado(Comanda $comanda, string $nuevoEstado): Comanda
+    {
+        $estadoActual = $comanda->estado_comanda;
+
+        if (! in_array($nuevoEstado, self::TRANSICIONES[$estadoActual] ?? [], true)) {
+            throw ValidationException::withMessages([
+                'estado' => "No se puede pasar de '{$estadoActual}' a '{$nuevoEstado}'.",
+            ]);
+        }
+
+        if (! Jornada::where('estado', 'abierta')->exists()) {
+            throw ValidationException::withMessages([
+                'jornada' => 'No hay jornada abierta para mover la comanda.',
+            ]);
+        }
+
+        if ($nuevoEstado === 'cerrada' && ! $comanda->pagos()->exists()) {
+            throw ValidationException::withMessages([
+                'estado' => 'La comanda debe estar cobrada antes de cerrarse.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($comanda, $estadoActual, $nuevoEstado) {
+            $faltantes = [];
+
+            if ($estadoActual === 'montar' && $nuevoEstado === 'entrega') {
+                $faltantes = app(StockService::class)->descontarPorComanda($comanda);
+            }
+
+            $comanda->update(['estado_comanda' => $nuevoEstado]);
+
+            $comanda->setAttribute('faltantes_stock', $faltantes);
+
+            return $comanda;
+        });
+    }
+
+    public function marcarLineaEntregada(Comanda $comanda, ComandaDetalle $linea): ComandaDetalle
+    {
+        if ((int) $linea->comanda_id !== (int) $comanda->id) {
+            throw ValidationException::withMessages([
+                'linea' => 'La línea no pertenece a la comanda.',
+            ]);
+        }
+
+        if (! $linea->entregado) {
+            $linea->update([
+                'entregado' => true,
+                'fecha_entrega' => now(),
+            ]);
+        }
+
+        return $linea;
+    }
+
     public function calcularTotales(Comanda $comanda, float $tasaBcv): void
     {
-        $totalUsd = $comanda->comandaDetalles()->sum(\DB::raw('cantidad * precio_unitario_usd'));
+        $totalUsd = $comanda->comandaDetalles()->sum(DB::raw('cantidad * precio_unitario_usd'));
+
         $comanda->update([
-            'total_usd' => round($totalUsd, 2),
-            'total_ve' => round($totalUsd * $tasaBcv, 2),
+            'total_usd' => round((float) $totalUsd, 2),
+            'total_ve' => round((float) $totalUsd * $tasaBcv, 2),
         ]);
     }
 }

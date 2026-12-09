@@ -785,3 +785,118 @@ table.dataTable thead th.sorting { cursor: default; }
   font-size: 12.5px;
 }
 .alerta-receta i { color: var(--warn); }
+
+/* ============================================================
+   POS de comandas (catálogo + carrito)
+   ============================================================ */
+[x-cloak] { display: none !important; }
+
+.pos-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.pos-catalog { display: flex; flex-direction: column; min-height: 560px; }
+.pos-toolbar { padding: 16px; border-bottom: 1px solid var(--border); display: grid; gap: 12px; }
+.pos-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pos-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.pos-chip:hover { border-color: var(--border-strong); color: var(--fg-2); }
+.pos-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ghost); }
+
+.pos-grid-wrap { padding: 16px; overflow: auto; }
+.pos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.product-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.product-card:hover { border-color: var(--accent); box-shadow: var(--shadow-sm, 0 2px 8px rgba(32,27,22,.08)); }
+.product-card:active { transform: scale(.99); }
+.product-card-name { font-weight: 600; font-size: 13.5px; color: var(--fg); line-height: 1.25; }
+.product-card-price { font-family: var(--font-display); font-size: 16px; color: var(--accent-strong); font-weight: 600; }
+.product-card-usd { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+
+.pos-cart { position: sticky; top: 80px; display: flex; flex-direction: column; max-height: calc(100vh - 100px); }
+.pos-cart-actions { display: flex; align-items: center; gap: 8px; }
+.pos-cart-body { overflow: auto; display: grid; gap: 12px; }
+.pos-cart-items { display: grid; gap: 10px; }
+.pos-cart-footer { padding: 16px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+
+.cart-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
+.cart-item-top { display: flex; justify-content: space-between; gap: 8px; }
+.cart-item-name { font-weight: 600; font-size: 13.5px; }
+.cart-item-subtotal { font-family: var(--font-mono); font-size: 12.5px; color: var(--fg-2); }
+.cart-item-controls { display: flex; align-items: center; gap: 8px; }
+.cart-item-controls .select-sm { flex: 1; min-width: 0; }
+.qty-group { display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.qty-btn { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-2); }
+.qty-btn:hover:not(:disabled) { background: var(--surface-sunken); }
+.qty-btn:disabled { opacity: .4; }
+.qty-value { min-width: 22px; text-align: center; font-family: var(--font-mono); font-size: 13px; }
+.input-sm { padding: 6px 8px; font-size: 12.5px; }
+
+.pos-totals .total-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--fg-2); }
+.pos-totals .total-row.total-bs { font-family: var(--font-mono); color: var(--accent-strong); font-weight: 600; }
+.pos-submit { width: 100%; justify-content: center; }
+
+.pos-empty { grid-column: 1 / -1; text-align: center; color: var(--meta); padding: 28px 12px; }
+.pos-empty i { font-size: 26px; display: block; margin-bottom: 6px; }
+.pos-empty p { margin: 0; font-weight: 600; color: var(--muted); }
+
+@media (max-width: 991.98px) {
+  .pos-layout { grid-template-columns: 1fr; }
+  .pos-cart { position: static; max-height: none; }
+}
+
+/* ============================================================
+   Kanban de cocina
+   ============================================================ */
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.kanban-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 320px; }
+.kanban-col-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
+.kanban-montar { background: var(--accent); }
+.kanban-entrega { background: var(--warn); }
+.kanban-cobrar { background: var(--info); }
+.kanban-count { background: rgba(255,255,255,.25); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+.kanban-body { padding: 12px; display: grid; gap: 10px; }
+.kanban-vacio { color: var(--meta); font-size: 13px; text-align: center; padding: 18px 0; margin: 0; }
+
+.kanban-card { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; padding: 10px; display: grid; gap: 6px; background: var(--surface); }
+.kanban-card-head { display: flex; align-items: center; justify-content: space-between; }
+.kanban-num { font-family: var(--font-display); font-size: 16px; font-weight: 700; }
+.kanban-min { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.kanban-cliente { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.kanban-tel, .kanban-notas { font-size: 11.5px; color: var(--muted); }
+.kanban-notas { font-style: italic; }
+.kanban-lineas { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.kanban-linea { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; }
+.kanban-cant { font-family: var(--font-mono); font-weight: 700; color: var(--accent-ghost); }
+.kanban-producto { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.kanban-tipo { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--meta); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
+.kanban-nota { width: 100%; font-size: 11px; color: var(--warn); font-style: italic; }
+.kanban-linea-accion { display: flex; align-items: center; gap: 4px; }
+.kanban-mini { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 6px; font-size: 10.5px; padding: 1px 6px; color: var(--fg-2); }
+.kanban-mini:hover { border-color: var(--accent); color: var(--accent-strong); }
+.kanban-accion { width: 100%; justify-content: center; font-size: 12px; padding: 6px 10px; }
+
+@media (max-width: 991.98px) {
+  .kanban { grid-template-columns: 1fr; }
+}

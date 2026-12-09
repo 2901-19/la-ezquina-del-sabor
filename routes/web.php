@@ -133,13 +133,21 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:crear_comanda')->group(function () {
         Route::get('/comandas', [ComandaController::class, 'index'])->name('comandas.index');
         Route::post('/comandas', [ComandaController::class, 'store'])->name('comandas.store');
+        Route::get('/comandas/pedidos', [ComandaController::class, 'pedidos'])->name('comandas.pedidos');
         Route::get('/comandas/data', [ComandaController::class, 'data'])->name('comandas.data');
+        Route::get('/comandas/buscar', [ComandaController::class, 'buscar'])->name('comandas.buscar');
         Route::get('/comandas/{comanda}/show', [ComandaController::class, 'show'])->name('comandas.show');
     });
 
-    Route::get('/cocina', [ComandaController::class, 'cocina'])
-        ->middleware('permiso:marcar_entrega')
-        ->name('cocina.index');
+    Route::middleware('permiso:editar_comanda')->group(function () {
+        Route::post('/comandas/{comanda}/estado', [ComandaController::class, 'cambiarEstado'])->name('comandas.estado');
+    });
+
+    Route::middleware('permiso:marcar_entrega')->group(function () {
+        Route::post('/comandas/{comanda}/lineas/{linea}/entregar', [ComandaController::class, 'entregarLinea'])->name('comandas.lineas.entregar');
+        Route::get('/cocina', [ComandaController::class, 'cocina'])->name('cocina.index');
+        Route::get('/cocina/data', [ComandaController::class, 'cocinaData'])->name('cocina.data');
+    });
 
     // Créditos
     Route::middleware('permiso:gestionar_creditos')->group(function () {

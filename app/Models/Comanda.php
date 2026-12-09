@@ -11,7 +11,7 @@ class Comanda extends Model
 
     protected $fillable = ['jornada_id', 'cliente_id', 'usuario_id', 'tasa_bcv_aplicada', 'numero_correlativo_diario', 'nombre_cliente_temporal', 'descripcion_cliente', 'telefono_delivery', 'estado_comanda', 'total_usd', 'total_ve', 'notas_generales', 'fecha_creacion'];
 
-    protected $casts = ['fecha_creacion' => 'datetime', 'fecha_creacion' => 'datetime', 'total_usd' => 'decimal:2', 'total_ve' => 'decimal:2', 'tasa_bcv_aplicada' => 'decimal:2'];
+    protected $casts = ['fecha_creacion' => 'datetime', 'fecha_creacion' => 'datetime', 'total_usd' => 'decimal:2', 'total_ve' => 'decimal:2', 'tasa_bcv_aplicada' => 'decimal:2', 'numero_correlativo_diario' => 'integer'];
 
     public function jornada()
     {
