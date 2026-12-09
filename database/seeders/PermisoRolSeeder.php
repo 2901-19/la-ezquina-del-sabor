@@ -42,6 +42,7 @@ class PermisoRolSeeder extends Seeder
             'ver_inventario',
             'editar_inventario',
             'marcar_entrega',
+            'imprimir_comanda',
             'ver_clientes',
         ]));
     }

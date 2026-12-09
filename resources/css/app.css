@@ -900,3 +900,5 @@ table.dataTable thead th.sorting { cursor: default; }
 @media (max-width: 991.98px) {
   .kanban { grid-template-columns: 1fr; }
 }
+
+.kanban-card-tools { display: flex; align-items: center; gap: 8px; }

@@ -19,6 +19,7 @@ use App\Http\Controllers\Jornada\CierreController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\Sistema\PermisoController;
 use App\Http\Controllers\Sistema\UsuarioController;
+use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect('/login'));
@@ -141,6 +142,11 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permiso:editar_comanda')->group(function () {
         Route::post('/comandas/{comanda}/estado', [ComandaController::class, 'cambiarEstado'])->name('comandas.estado');
+    });
+
+    Route::middleware('permiso:imprimir_comanda')->group(function () {
+        Route::get('/comandas/{comanda}/ticket', [TicketController::class, 'cocina'])->name('tickets.comanda');
+        Route::get('/comandas/{comanda}/ticket/venta', [TicketController::class, 'venta'])->name('tickets.venta');
     });
 
     Route::middleware('permiso:cobrar')->group(function () {

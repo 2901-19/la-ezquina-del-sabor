@@ -26,7 +26,8 @@
         productos: @js($productos),
         clientes: @js($clientes),
         tasa: {{ (float) $tasaBcv }},
-        storeUrl: '{{ route('comandas.store') }}'
+        storeUrl: '{{ route('comandas.store') }}',
+        ticketUrl: '{{ url('/comandas/__ID__/ticket') }}'
      })">
 
     {{-- Catálogo --}}

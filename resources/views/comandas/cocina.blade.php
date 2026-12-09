@@ -105,12 +105,13 @@ function tarjeta(comanda) {
     }
 
     const telefono = comanda.telefono ? '<div class="kanban-tel"><i class="bi bi-telephone"></i> ' + escapar(comanda.telefono) + '</div>' : '';
+    const imprimir = '<a class="kanban-mini" href="{{ url('/comandas') }}/' + comanda.id + '/ticket" target="_blank" rel="noopener" title="Imprimir comanda"><i class="bi bi-printer"></i></a>';
     const notas = comanda.notas ? '<div class="kanban-notas">' + escapar(comanda.notas) + '</div>' : '';
 
     return '<article class="kanban-card">' +
         '<header class="kanban-card-head">' +
             '<span class="kanban-num">#' + numero + '</span>' +
-            '<span class="kanban-min">' + comanda.minutos + ' min</span>' +
+            '<span class="kanban-card-tools">' + imprimir + '<span class="kanban-min">' + comanda.minutos + ' min</span></span>' +
         '</header>' +
         '<div class="kanban-cliente">' + escapar(comanda.cliente) + '</div>' +
         telefono + notas +

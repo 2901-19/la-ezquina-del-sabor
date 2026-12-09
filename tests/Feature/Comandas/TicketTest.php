@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature\Comandas;
+
+use App\Models\Categoria;
+use App\Models\Comanda;
+use App\Models\Configuracion;
+use App\Models\Jornada;
+use App\Models\Pago;
+use App\Models\Permiso;
+use App\Models\Producto;
+use App\Models\Role;
+use App\Models\Usuario;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TicketTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $user;
+
+    private Comanda $comanda;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Configuracion::guardar('nombre_negocio', 'La Esquina del Sabor');
+        Configuracion::guardar('direccion_negocio', 'Av. Principal, Yaracuy');
+        Configuracion::guardar('telefono_negocio', '0412-1234567');
+
+        $role = Role::create(['nombre' => 'Recepcionista', 'descripcion' => 'Recepción']);
+        $codigos = ['crear_comanda', 'imprimir_comanda'];
+        $permisos = collect($codigos)->map(fn (string $codigo) => Permiso::create([
+            'codigo' => $codigo,
+            'descripcion' => $codigo,
+            'modulo' => 'Comandas',
+        ]));
+        $role->permisos()->sync($permisos->pluck('id')->all());
+
+        $this->user = Usuario::create([
+            'rol_id' => $role->id,
+            'username' => 'recepcion',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Recepción',
+            'activo' => true,
+        ]);
+
+        $jornada = Jornada::create([
+            'usuario_apertura_id' => $this->user->id,
+            'fecha_apertura' => now(),
+            'tasa_bcv_apertura' => 818.00,
+            'monto_inicial' => 100,
+            'estado' => 'abierta',
+        ]);
+
+        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
+        $producto = Producto::create([
+            'categoria_id' => $categoria->id,
+            'nombre' => 'Hamburguesa',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 5.50,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+
+        $this->actingAs($this->user)->postJson('/comandas', [
+            'nombre_cliente_temporal' => 'Pedro Pérez',
+            'telefono_delivery' => '0414-1234567',
+            'notas_generales' => 'Entregar rápido',
+            'lineas' => [
+                ['producto_id' => $producto->id, 'cantidad' => 2, 'tipo_entrega' => 'delivery', 'nota' => 'sin cebolla'],
+            ],
+        ])->assertStatus(200);
+
+        $this->comanda = Comanda::firstOrFail();
+    }
+
+    public function test_ticket_de_cocina_muestra_los_datos_requeridos(): void
+    {
+        $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket")
+            ->assertStatus(200)
+            ->assertSee('La Esquina del Sabor')
+            ->assertSee('#001')
+            ->assertSee('Pedro Pérez')
+            ->assertSee('Hamburguesa')
+            ->assertSee('sin cebolla')
+            ->assertSee('0414-1234567')
+            ->assertSee('Entregar rápido')
+            ->assertSee('Delivery');
+    }
+
+    public function test_ticket_de_cocina_en_texto_plano(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket?formato=texto");
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('text/plain', $response->headers->get('Content-Type'));
+
+        $texto = $response->getContent();
+        $this->assertStringContainsString('COMANDA DE COCINA', $texto);
+        $this->assertStringContainsString('Comanda #001', $texto);
+        $this->assertStringContainsString('2x Hamburguesa', $texto);
+        $this->assertStringContainsString('sin cebolla', $texto);
+
+        foreach (explode("\n", trim($texto)) as $linea) {
+            $this->assertLessThanOrEqual(42, mb_strlen($linea));
+        }
+    }
+
+    public function test_ticket_de_venta_muestra_totales_tasa_y_pago(): void
+    {
+        Pago::create([
+            'comanda_id' => $this->comanda->id,
+            'metodo_pago' => 'efectivo',
+            'monto_usd' => $this->comanda->total_usd,
+            'monto_ve' => $this->comanda->total_ve,
+        ]);
+
+        $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket/venta")
+            ->assertStatus(200)
+            ->assertSee('La Esquina del Sabor')
+            ->assertSee('Av. Principal, Yaracuy')
+            ->assertSee('TOTAL USD')
+            ->assertSee('TOTAL Bs')
+            ->assertSee('Tasa BCV')
+            ->assertSee('EFECTIVO');
+    }
+
+    public function test_ticket_de_venta_en_texto_plano(): void
+    {
+        $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket/venta?formato=texto")
+            ->assertStatus(200)
+            ->assertSee('TOTAL USD')
+            ->assertSee('TOTAL Bs');
+    }
+
+    public function test_imprimir_requiere_permiso(): void
+    {
+        $role = Role::create(['nombre' => 'Sin ticket', 'descripcion' => 'Nada']);
+        $usuario = Usuario::create([
+            'rol_id' => $role->id,
+            'username' => 'nadie',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Nadie',
+            'activo' => true,
+        ]);
+
+        $this->actingAs($usuario)->get("/comandas/{$this->comanda->id}/ticket")->assertStatus(403);
+        $this->actingAs($usuario)->get("/comandas/{$this->comanda->id}/ticket/venta")->assertStatus(403);
+    }
+}

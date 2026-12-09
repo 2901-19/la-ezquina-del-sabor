@@ -85,6 +85,14 @@ class ComandaController extends Controller
                     $acciones .= '<button class="icon-btn" data-act="cobrar-comanda" data-id="'.$comanda->id.'" title="Cobrar"><i class="bi bi-cash-coin"></i></button>';
                 }
 
+                if (auth()->user()?->can('permiso', 'imprimir_comanda')) {
+                    $acciones .= '<a class="icon-btn" href="'.route('tickets.comanda', $comanda->id).'" target="_blank" rel="noopener" title="Imprimir comanda"><i class="bi bi-printer"></i></a>';
+
+                    if ($comanda->estado_comanda === 'cerrada') {
+                        $acciones .= '<a class="icon-btn" href="'.route('tickets.venta', $comanda->id).'" target="_blank" rel="noopener" title="Ticket de venta"><i class="bi bi-receipt"></i></a>';
+                    }
+                }
+
                 return '<div class="row-actions">'.$acciones.'</div>';
             })
             ->rawColumns(['acciones'])

@@ -174,10 +174,13 @@ Alpine.data('posApp', (config) => ({
 
             const numero = String(body.data.numero).padStart(3, '0');
 
+            const ticketUrl = config.ticketUrl.replace('__ID__', body.data.id);
+
             window.Swal.fire({
                 icon: 'success',
                 title: 'Comanda #' + numero,
-                html: 'Total: <strong>' + this.formatoUsd(body.data.total_usd) + '</strong><br>' + this.formatoBs(body.data.total_ve),
+                html: 'Total: <strong>' + this.formatoUsd(body.data.total_usd) + '</strong><br>' + this.formatoBs(body.data.total_ve) +
+                    '<br><a class="btn btn-sm btn-outline-secondary mt-2" target="_blank" rel="noopener" href="' + ticketUrl + '">Imprimir comanda</a>',
                 confirmButtonText: 'Nueva comanda',
             });
 
