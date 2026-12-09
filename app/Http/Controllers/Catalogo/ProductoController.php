@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalogo\StoreProductoRequest;
 use App\Http\Requests\Catalogo\UpdateProductoRequest;
 use App\Models\Categoria;
-use App\Models\Configuracion;
 use App\Models\Producto;
 use App\Models\Receta;
+use App\Services\ComboService;
 use App\Services\PrecioService;
+use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
 
 class ProductoController extends Controller
@@ -17,7 +18,7 @@ class ProductoController extends Controller
     public function index(Request $request)
     {
         $categorias = Categoria::where('activa', true)->orderBy('nombre')->get();
-        $recetas = Receta::orderBy('nombre')->get();
+        $recetas = Receta::withCount('recetaDetalles')->orderBy('nombre')->get();
 
         return view('catalogo.productos', compact('categorias', 'recetas'));
     }
@@ -26,7 +27,7 @@ class ProductoController extends Controller
     {
         $productos = Producto::with('categoria', 'receta');
 
-        $tasaBcv = (float) Configuracion::obtener('tasa_bcv', 818);
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
         return datatables()->eloquent($productos)
             ->filterColumn('categoria_id', function ($query, $keyword) {
@@ -85,7 +86,7 @@ class ProductoController extends Controller
     {
         $producto->load('categoria', 'receta');
 
-        $tasaBcv = (float) Configuracion::obtener('tasa_bcv', 818);
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
         $producto->precio_bs = round($producto->precio_usd * $tasaBcv, 2);
 
         return response()->json(['success' => true, 'data' => $producto]);
@@ -109,6 +110,9 @@ class ProductoController extends Controller
             'es_combo' => $request->boolean('es_combo'),
             'activo' => $request->boolean('activo'),
         ]);
+
+        // Si el producto es componente de algún combo, su precio cambia.
+        app(ComboService::class)->recalcularCombosConComponente($producto);
 
         return response()->json(['success' => true, 'message' => 'Producto actualizado exitosamente.']);
     }

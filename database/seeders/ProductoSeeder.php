@@ -6,6 +6,7 @@ use App\Models\Categoria;
 use App\Models\ComboDetalle;
 use App\Models\Producto;
 use App\Models\Receta;
+use App\Services\ComboService;
 use Illuminate\Database\Seeder;
 
 class ProductoSeeder extends Seeder
@@ -79,5 +80,7 @@ class ProductoSeeder extends Seeder
                 ['cantidad' => 1, 'porcentaje_descuento' => 0]
             );
         }
+
+        app(ComboService::class)->recalcularPrecio($combo);
     }
 }

@@ -87,6 +87,8 @@ class RecetaCostoService
                     'precio_usd' => app(PrecioService::class)
                         ->calcularPrecioMargen((float) $receta->costo_total_usd, (float) $producto->margen_ganancia),
                 ]);
+
+                app(ComboService::class)->recalcularCombosConComponente($producto);
             });
     }
 
