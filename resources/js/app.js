@@ -207,7 +207,12 @@ document.addEventListener('DOMContentLoaded', function() {
             form.reset();
             var methodField = form.querySelector('[name="_method"]');
             if (methodField) methodField.value = 'POST';
-            var storeAction = form.getAttribute('action').replace(/\/\d+$/, '');
+            var storeAction = form.getAttribute('action');
+
+            while (/\/\d+$/.test(storeAction)) {
+                storeAction = storeAction.replace(/\/\d+$/, '');
+            }
+
             form.setAttribute('action', storeAction);
             var title = form.querySelector('.modal-title');
             if (title && title.textContent.indexOf('Nuevo') === -1 && title.textContent.indexOf('Editar') !== -1) {
@@ -329,8 +334,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (!editForm) return;
 
-            var showUrl = editForm.getAttribute('action').replace(/\/store$/, '') + '/' + editId;
-            var updateUrl = editForm.getAttribute('action').replace(/\/store$/, '') + '/' + editId;
+            // El action del form cambia a .../<id> tras editar; se recorta ese sufijo
+            // (incluso si quedó acumulado) para no generar .../1/2 → 404.
+            var baseAction = editForm.getAttribute('action');
+
+            while (/\/(store|\d+)$/.test(baseAction)) {
+                baseAction = baseAction.replace(/\/(store|\d+)$/, '');
+            }
+            var showUrl = baseAction + '/' + editId;
+            var updateUrl = baseAction + '/' + editId;
 
             fetch(showUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function(r) { return r.json(); })
