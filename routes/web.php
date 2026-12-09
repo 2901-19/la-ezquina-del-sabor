@@ -37,11 +37,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/catalogo/productos/{producto}', [ProductoController::class, 'show'])->name('catalogo.productos.show');
         Route::get('/catalogo/categorias', [CategoriaController::class, 'index'])->name('catalogo.categorias.index');
         Route::get('/catalogo/categorias/data', [CategoriaController::class, 'data'])->name('catalogo.categorias.data');
+        Route::get('/catalogo/categorias/{categoria}', [CategoriaController::class, 'show'])->name('catalogo.categorias.show');
         Route::get('/catalogo/recetas', [RecetaController::class, 'index'])->name('catalogo.recetas.index');
         Route::get('/catalogo/recetas/data', [RecetaController::class, 'data'])->name('catalogo.recetas.data');
         Route::get('/catalogo/recetas/{receta}', [RecetaController::class, 'show'])->name('catalogo.recetas.show');
         Route::get('catalogo/combos', [ComboController::class, 'index'])->name('catalogo.combos.index');
         Route::get('catalogo/combos/data', [ComboController::class, 'data'])->name('catalogo.combos.data');
+        Route::get('catalogo/combos/{combo}', [ComboController::class, 'show'])->name('catalogo.combos.show');
     });
 
     // Catálogo — escritura granular por acción
@@ -99,6 +101,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:ver_clientes')->group(function () {
         Route::get('/clientes', [ClienteController::class, 'index'])->name('clientes.index');
         Route::get('/clientes/data', [ClienteController::class, 'data'])->name('clientes.data');
+        Route::get('/clientes/{cliente}', [ClienteController::class, 'show'])->name('clientes.show');
     });
 
     Route::middleware('permiso:crear_clientes')->group(function () {
@@ -117,6 +120,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:ver_usuarios')->group(function () {
         Route::get('/sistema/usuarios', [UsuarioController::class, 'index'])->name('sistema.usuarios.index');
         Route::get('/sistema/usuarios/data', [UsuarioController::class, 'data'])->name('sistema.usuarios.data');
+        Route::get('/sistema/usuarios/{usuario}', [UsuarioController::class, 'show'])->name('sistema.usuarios.show');
     });
 
     Route::middleware('permiso:gestionar_usuarios')->group(function () {

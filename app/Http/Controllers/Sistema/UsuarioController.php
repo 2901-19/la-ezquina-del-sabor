@@ -55,6 +55,16 @@ class UsuarioController extends Controller
         return response()->json(['success' => true, 'message' => 'Usuario creado exitosamente.']);
     }
 
+    public function show(Usuario $usuario)
+    {
+        $usuario->load('rol');
+
+        return response()->json([
+            'success' => true,
+            'data' => $usuario->only(['id', 'rol_id', 'username', 'nombre_completo', 'activo', 'created_at']),
+        ]);
+    }
+
     public function update(UpdateUsuarioRequest $request, Usuario $usuario)
     {
         $data = $request->validated();
