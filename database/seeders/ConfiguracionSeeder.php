@@ -11,7 +11,7 @@ class ConfiguracionSeeder extends Seeder
     {
         $configs = [
             // Tasa BCV
-            'tasa_bcv' => '818.00',
+            'tasa_bcv' => (string) config('negocio.tasa_bcv_fallback'),
 
             // Datos del negocio
             'nombre_negocio' => 'La Esquina del Sabor',

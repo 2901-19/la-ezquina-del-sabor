@@ -7,7 +7,7 @@ window.jQuery = jQuery;
 window.$ = jQuery;
 window.Swal = Swal;
 
-var TASA_BCV = 818.00;
+var TASA_BCV = 0; // se toma del topbar (#tasaBcv) al cargar
 window.TASA_BCV = TASA_BCV;
 
 document.addEventListener('DOMContentLoaded', function() {

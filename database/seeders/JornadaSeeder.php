@@ -16,6 +16,7 @@ class JornadaSeeder extends Seeder
 
         $admin = Usuario::where('username', 'admin')->first();
         $recepcion = Usuario::where('username', 'recepcion')->first();
+        $tasaHoy = (float) config('negocio.tasa_bcv_fallback');
 
         // 4 jornadas cerradas
         Jornada::create([
@@ -59,8 +60,8 @@ class JornadaSeeder extends Seeder
             'usuario_cierre_id' => $recepcion->id,
             'fecha_apertura' => now()->subDay()->setTime(8, 0),
             'fecha_cierre' => now()->subDay()->setTime(17, 15),
-            'tasa_bcv_apertura' => 818.00,
-            'tasa_bcv_cierre' => 818.00,
+            'tasa_bcv_apertura' => $tasaHoy,
+            'tasa_bcv_cierre' => $tasaHoy,
             'monto_inicial' => 100.00,
             'monto_final' => 275.00,
             'estado' => 'cerrada',
@@ -72,7 +73,7 @@ class JornadaSeeder extends Seeder
             'usuario_cierre_id' => null,
             'fecha_apertura' => now()->setTime(8, 0),
             'fecha_cierre' => null,
-            'tasa_bcv_apertura' => 818.00,
+            'tasa_bcv_apertura' => $tasaHoy,
             'tasa_bcv_cierre' => null,
             'monto_inicial' => 100.00,
             'monto_final' => null,

@@ -23,8 +23,8 @@ class AbonoCreditoSeeder extends Seeder
                 'credito_id' => $credito->id,
                 'metodo_pago' => $metodos[array_rand($metodos)],
                 'monto_usd' => round($montoAbono, 2),
-                'monto_ve' => round($montoAbono * 818, 2),
-                'tasa_bcv_aplicada' => 818.00,
+                'monto_ve' => round($montoAbono * (float) config('negocio.tasa_bcv_fallback'), 2),
+                'tasa_bcv_aplicada' => (float) config('negocio.tasa_bcv_fallback'),
             ]);
         }
     }

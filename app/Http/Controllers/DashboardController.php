@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cliente;
 use App\Models\Comanda;
-use App\Models\Configuracion;
+use App\Services\TasaBcvService;
 
 class DashboardController extends Controller
 {
@@ -27,7 +27,7 @@ class DashboardController extends Controller
 
         $totalClientes = Cliente::count();
 
-        $tasaBcv = Configuracion::obtener('tasa_bcv', '818.00');
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
         return view('dashboard', compact('ventasHoy', 'pedidosHoy', 'comandasActivas', 'totalClientes', 'tasaBcv'));
     }

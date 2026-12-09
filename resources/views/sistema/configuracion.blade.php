@@ -40,7 +40,7 @@
         <div class="panel-body">
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand">Tasa BCV (Bs/USD) <span style="color:var(--danger)">*</span></label>
-                <input type="number" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? '818.00' }}" step="0.01" min="0" required>
+                <input type="number" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? config('negocio.tasa_bcv_fallback') }}" step="0.01" min="0" required>
             </div>
         </div>
     </div>

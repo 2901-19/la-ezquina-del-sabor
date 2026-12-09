@@ -7,24 +7,46 @@ use Illuminate\Support\Facades\Http;
 
 class TasaBcvService
 {
+    /**
+     * Tasa vigente: la configurada por el negocio o, si no existe, el único
+     * fallback declarado en config/negocio.php.
+     */
     public function getTasaActual(): float
     {
         $tasaDb = Configuracion::obtener('tasa_bcv');
-        if ($tasaDb && is_numeric($tasaDb)) {
+
+        if (is_numeric($tasaDb) && (float) $tasaDb > 0) {
             return (float) $tasaDb;
         }
 
-        try {
-            $response = Http::timeout(10)->get('https://api.dolserasa.com/v1/dollar/latest');
-
-            return $response->json()['data']['price'] ?? 818.00;
-        } catch (\Exception $e) {
-            return 818.00;
-        }
+        return (float) config('negocio.tasa_bcv_fallback');
     }
 
-    public function calcularBs(float $usd, float $tasa): float
+    /**
+     * Consulta la API y persiste la tasa. Pensado para una acción manual o
+     * programada, nunca para el ciclo de una petición: el sistema debe operar
+     * sin internet salvo para actualizar la tasa.
+     */
+    public function actualizarDesdeApi(): ?float
     {
-        return $usd * $tasa;
+        try {
+            $response = Http::timeout(10)->get(config('negocio.tasa_bcv_api'));
+            $precio = $response->json()['data']['price'] ?? null;
+
+            if (is_numeric($precio) && (float) $precio > 0) {
+                Configuracion::guardar('tasa_bcv', (string) $precio);
+
+                return (float) $precio;
+            }
+        } catch (\Exception) {
+            // Sin conexión: se conserva la tasa configurada.
+        }
+
+        return null;
+    }
+
+    public function calcularBs(float $usd, ?float $tasa = null): float
+    {
+        return $usd * ($tasa ?? $this->getTasaActual());
     }
 }
