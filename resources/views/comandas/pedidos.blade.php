@@ -27,6 +27,8 @@
             <option value="cobrar" @selected(request()->query('estado') === 'cobrar')>Cobrar</option>
             <option value="cerrada" @selected(request()->query('estado') === 'cerrada')>Cerrada</option>
         </select>
+        <input type="date" class="input-brand" id="fDesde" aria-label="Desde" value="{{ request()->query('desde') }}">
+        <input type="date" class="input-brand" id="fHasta" aria-label="Hasta" value="{{ request()->query('hasta') }}">
     </div>
 </div>
 
@@ -54,6 +56,50 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="entregaBody"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCobro" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content modal-surface">
+            <div class="modal-header modal-header-brand">
+                <h5 class="modal-title" id="cobroTitle">Cobrar comanda</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="calc-box" style="margin-bottom:16px;">
+                    <div class="calc-row"><span class="k">Total:</span><span id="cobroTotal" class="v-usd">$ 0,00</span></div>
+                    <div class="calc-row"><span class="k">Pagado:</span><span id="cobroPagado" class="v-usd">$ 0,00</span></div>
+                    <div class="calc-row precio"><span class="k">Saldo:</span><span id="cobroSaldo" class="v-usd">$ 0,00</span></div>
+                    <div class="calc-bs accent" id="cobroSaldoBs">Bs 0,00</div>
+                </div>
+                <div class="field">
+                    <label class="label">Método de pago</label>
+                    <select class="select-brand" id="cobroMetodo">
+                        <option value="efectivo">Efectivo</option>
+                        <option value="punto">Punto de venta</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="tarjeta">Tarjeta</option>
+                        <option value="credito">Crédito (fiado)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label">Monto recibido (USD)</label>
+                    <div class="input-money">
+                        <span class="pre">$</span>
+                        <input type="number" class="input-brand padx" id="cobroMonto" step="0.01" min="0.01">
+                    </div>
+                </div>
+                <p class="help-text" id="cobroCambio" style="display:none;"></p>
+                <p class="help-text" id="cobroCreditoAviso" style="display:none;">
+                    Se registrará la deuda del cliente por el monto indicado.
+                </p>
+            </div>
+            <div class="modal-footer modal-footer-brand">
+                <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-brand" id="cobroConfirmar">Cobrar</button>
+            </div>
         </div>
     </div>
 </div>
@@ -181,14 +227,144 @@ document.addEventListener('click', async function (evento) {
     }
 });
 
+const COBRO_URL = (id) => '{{ url('/comandas') }}/' + id + '/cobrar';
+let cobroComanda = null;
+
+function urlComandas() {
+    const params = new URLSearchParams();
+    const estado = document.getElementById('filtroEstado').value;
+    const desde = document.getElementById('fDesde').value;
+    const hasta = document.getElementById('fHasta').value;
+
+    if (estado) params.set('estado', estado);
+    if (desde) params.set('desde', desde);
+    if (hasta) params.set('hasta', hasta);
+
+    const qs = params.toString();
+
+    return '{{ route("comandas.data") }}' + (qs ? '?' + qs : '');
+}
+
+function recargarTabla() {
+    $('#tablaComandas').DataTable().ajax.url(urlComandas()).load();
+}
+
+function actualizarCambio() {
+    if (!cobroComanda) return;
+
+    const monto = parseFloat(document.getElementById('cobroMonto').value) || 0;
+    const metodo = document.getElementById('cobroMetodo').value;
+    const cambio = monto - cobroComanda.saldo;
+    const aviso = document.getElementById('cobroCambio');
+    const avisoCredito = document.getElementById('cobroCreditoAviso');
+
+    if (metodo === 'efectivo' && cambio > 0.009) {
+        aviso.style.display = 'block';
+        aviso.textContent = 'Cambio: $ ' + cambio.toFixed(2) + ' / Bs ' + (cambio * cobroComanda.tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 });
+    } else {
+        aviso.style.display = 'none';
+    }
+
+    avisoCredito.style.display = metodo === 'credito' ? 'block' : 'none';
+}
+
+function abrirCobro(id) {
+    fetch(ENTREGA_SHOW_URL(id), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (res) { return res.json(); })
+        .then(function (comanda) {
+            const pagado = (comanda.pagos || []).reduce(function (total, pago) { return total + Number(pago.monto_usd); }, 0);
+            const total = Number(comanda.total_usd);
+            const saldo = Math.max(0, total - pagado);
+
+            cobroComanda = { id: comanda.id, saldo: saldo, tasa: Number(comanda.tasa_bcv_aplicada) };
+
+            document.getElementById('cobroTitle').textContent = 'Cobrar comanda #' + String(comanda.numero_correlativo_diario).padStart(3, '0');
+            document.getElementById('cobroTotal').textContent = '$ ' + total.toFixed(2);
+            document.getElementById('cobroPagado').textContent = '$ ' + pagado.toFixed(2);
+            document.getElementById('cobroSaldo').textContent = '$ ' + saldo.toFixed(2);
+            document.getElementById('cobroSaldoBs').textContent = 'Bs ' + (saldo * cobroComanda.tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 });
+            document.getElementById('cobroMonto').value = saldo > 0 ? saldo.toFixed(2) : '';
+            document.getElementById('cobroMetodo').value = 'efectivo';
+
+            actualizarCambio();
+            openModal('modalCobro');
+        })
+        .catch(function () { showToast('No se pudo cargar la comanda', 'error'); });
+}
+
+document.getElementById('cobroMonto')?.addEventListener('input', actualizarCambio);
+document.getElementById('cobroMetodo')?.addEventListener('change', actualizarCambio);
+
+document.getElementById('cobroConfirmar')?.addEventListener('click', async function () {
+    if (!cobroComanda) return;
+
+    const monto = parseFloat(document.getElementById('cobroMonto').value) || 0;
+    const metodo = document.getElementById('cobroMetodo').value;
+
+    if (monto <= 0) {
+        showToast('Indica un monto mayor que cero', 'error');
+        return;
+    }
+
+    this.disabled = true;
+
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const res = await fetch(COBRO_URL(cobroComanda.id), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ pagos: [{ metodo_pago: metodo, monto_usd: monto }] }),
+    });
+
+    const body = await res.json();
+    this.disabled = false;
+
+    if (!res.ok || !body.success) {
+        const texto = body.errors ? Object.values(body.errors).flat().join(' ') : (body.message || 'No se pudo cobrar.');
+        showToast(texto, 'error');
+        return;
+    }
+
+    closeModal('modalCobro');
+    showToast(body.message, 'success');
+    recargarTabla();
+});
+
+document.addEventListener('click', function (evento) {
+    const boton = evento.target.closest('[data-act="cobrar-comanda"]');
+    if (boton) {
+        abrirCobro(boton.dataset.id);
+    }
+});
+
 document.addEventListener('DOMContentLoaded', function() {
-    initDataTable('tablaComandas', '{{ route("comandas.data") }}', [
+    initDataTable('tablaComandas', '{{ route("comandas.data") }}' + (function () {
+        const params = new URLSearchParams();
+        const estado = document.getElementById('filtroEstado').value;
+        const desde = document.getElementById('fDesde').value;
+        const hasta = document.getElementById('fHasta').value;
+
+        if (estado) params.set('estado', estado);
+        if (desde) params.set('desde', desde);
+        if (hasta) params.set('hasta', hasta);
+
+        const qs = params.toString();
+
+        return qs ? '?' + qs : '';
+    })(), [
         {data:'numero_correlativo_diario',name:'numero_correlativo_diario'},
         {data:'cliente',name:'cliente_id'},{data:'estado_comanda',name:'estado_comanda'},
         {data:'total_usd',name:'total_usd'},{data:'total_ve',name:'total_ve'},
         {data:'fecha_creacion',name:'fecha_creacion',render:function(d){return formatDate(d);}},{data:'acciones',name:'acciones',orderable:false,searchable:false}
-    ], {
-        '#filtroEstado': 2
+    ]);
+
+    ['#filtroEstado', '#fDesde', '#fHasta'].forEach(function (selector) {
+        document.querySelector(selector).addEventListener('change', recargarTabla);
     });
 });
 </script>

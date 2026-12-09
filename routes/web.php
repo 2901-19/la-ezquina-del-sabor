@@ -143,6 +143,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/comandas/{comanda}/estado', [ComandaController::class, 'cambiarEstado'])->name('comandas.estado');
     });
 
+    Route::middleware('permiso:cobrar')->group(function () {
+        Route::post('/comandas/{comanda}/cobrar', [ComandaController::class, 'cobrar'])->name('comandas.cobrar');
+    });
+
     Route::middleware('permiso:marcar_entrega')->group(function () {
         Route::post('/comandas/{comanda}/lineas/{linea}/entregar', [ComandaController::class, 'entregarLinea'])->name('comandas.lineas.entregar');
         Route::get('/cocina', [ComandaController::class, 'cocina'])->name('cocina.index');

@@ -135,6 +135,61 @@ class ComandaService
         });
     }
 
+    /**
+     * Registra el cobro y cierra la comanda cuando ya está toda entregada
+     * (FR-013). Si aún faltan entregas, queda en 'cobrar'.
+     *
+     * @param  array<int, array{metodo_pago: string, monto_usd: float, tarjeta_regalo_id?: int|null}>  $pagos
+     */
+    public function cobrar(Comanda $comanda, array $pagos): Comanda
+    {
+        return DB::transaction(function () use ($comanda, $pagos) {
+            $comanda = Comanda::whereKey($comanda->id)->lockForUpdate()->firstOrFail();
+
+            if ($comanda->estado_comanda === 'cerrada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'La comanda ya está cerrada.',
+                ]);
+            }
+
+            $pagoService = app(PagoService::class);
+            $saldo = $pagoService->saldoPendiente($comanda);
+
+            if ($saldo <= 0) {
+                throw ValidationException::withMessages([
+                    'pagos' => 'La comanda ya está completamente pagada.',
+                ]);
+            }
+
+            // Se permiten pagos parciales (varios métodos); la comanda cierra
+            // solo cuando el saldo llega a cero y todo está entregado.
+            app(StockService::class)->descontarPorComanda($comanda);
+
+            $pagoService->registrar($comanda, $pagos);
+
+            $montoCredito = round((float) collect($pagos)
+                ->where('metodo_pago', 'credito')
+                ->sum('monto_usd'), 2);
+
+            if ($montoCredito > 0) {
+                app(CreditoService::class)->crearCredito([
+                    'comanda_id' => $comanda->id,
+                    'cliente_id' => $comanda->cliente_id,
+                    'monto_total_usd' => $montoCredito,
+                ]);
+            }
+
+            $todasEntregadas = ! $comanda->comandaDetalles()->where('entregado', false)->exists();
+            $saldoRestante = $pagoService->saldoPendiente($comanda->fresh());
+
+            $comanda->update([
+                'estado_comanda' => ($todasEntregadas && $saldoRestante <= 0) ? 'cerrada' : 'cobrar',
+            ]);
+
+            return $comanda->fresh(['comandaDetalles.producto', 'pagos']);
+        });
+    }
+
     public function marcarLineaEntregada(Comanda $comanda, ComandaDetalle $linea): ComandaDetalle
     {
         if ((int) $linea->comanda_id !== (int) $comanda->id) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Comandas\CobrarComandaRequest;
 use App\Http\Requests\Comandas\StoreComandaRequest;
 use App\Models\Categoria;
 use App\Models\Cliente;
@@ -10,6 +11,7 @@ use App\Models\ComandaDetalle;
 use App\Models\Jornada;
 use App\Models\Producto;
 use App\Services\ComandaService;
+use App\Services\PagoService;
 use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
 
@@ -52,6 +54,14 @@ class ComandaController extends Controller
             $comandas->where('estado_comanda', $request->string('estado'));
         }
 
+        if ($request->filled('desde')) {
+            $comandas->whereDate('fecha_creacion', '>=', $request->date('desde'));
+        }
+
+        if ($request->filled('hasta')) {
+            $comandas->whereDate('fecha_creacion', '<=', $request->date('hasta'));
+        }
+
         return datatables()->eloquent($comandas)
             ->filterColumn('cliente_id', function ($query, $keyword) {
                 $query->where(function ($q) use ($keyword) {
@@ -71,6 +81,10 @@ class ComandaController extends Controller
                     $acciones .= '<button class="icon-btn" data-act="entregar-comanda" data-id="'.$comanda->id.'" title="Entregar"><i class="bi bi-check2-square"></i></button>';
                 }
 
+                if (auth()->user()?->can('permiso', 'cobrar') && $comanda->estado_comanda !== 'cerrada') {
+                    $acciones .= '<button class="icon-btn" data-act="cobrar-comanda" data-id="'.$comanda->id.'" title="Cobrar"><i class="bi bi-cash-coin"></i></button>';
+                }
+
                 return '<div class="row-actions">'.$acciones.'</div>';
             })
             ->rawColumns(['acciones'])
@@ -83,6 +97,7 @@ class ComandaController extends Controller
             'cliente',
             'usuario.rol',
             'comandaDetalles.producto',
+            'pagos',
         ]);
 
         return response()->json($comanda);
@@ -167,6 +182,23 @@ class ComandaController extends Controller
             ]);
 
         return response()->json(['success' => true, 'data' => $comandas]);
+    }
+
+    public function cobrar(CobrarComandaRequest $request, Comanda $comanda)
+    {
+        $comanda = $this->comandas->cobrar($comanda, $request->input('pagos', []));
+
+        return response()->json([
+            'success' => true,
+            'message' => $comanda->estado_comanda === 'cerrada'
+                ? 'Comanda #'.$comanda->numero_correlativo_diario.' cobrada y cerrada.'
+                : 'Pago registrado. La comanda queda pendiente de entrega.',
+            'data' => [
+                'estado' => $comanda->estado_comanda,
+                'total_usd' => (float) $comanda->total_usd,
+                'pagado_usd' => app(PagoService::class)->totalPagado($comanda),
+            ],
+        ]);
     }
 
     public function cocina()
