@@ -278,6 +278,9 @@ class ComandaService
             $existentes = $comanda->comandaDetalles()->get()->keyBy('id');
             $idsEnviados = collect($lineas)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
 
+            $stock = app(StockService::class);
+            $stockDescontado = $stock->stockDescontado($comanda);
+
             // Quitar líneas: solo las no entregadas.
             foreach ($existentes as $detalle) {
                 if (in_array((int) $detalle->id, $idsEnviados, true)) {
@@ -288,6 +291,10 @@ class ComandaService
                     throw ValidationException::withMessages([
                         'lineas' => 'No puedes quitar un producto ya entregado.',
                     ]);
+                }
+
+                if ($stockDescontado) {
+                    $stock->revertirDetalle($detalle);
                 }
 
                 $detalle->delete();
@@ -347,6 +354,14 @@ class ComandaService
 
             if (array_key_exists('notas_generales', $data)) {
                 $comanda->update(['notas_generales' => $data['notas_generales']]);
+            }
+
+            // Si el stock ya se descontó, se reconcilia el consumo de las
+            // líneas nuevas o con cantidad modificada.
+            if ($stockDescontado) {
+                foreach ($comanda->comandaDetalles()->get() as $detalle) {
+                    $stock->sincronizarDetalle($detalle);
+                }
             }
 
             $this->calcularTotales($comanda, (float) $comanda->tasa_bcv_aplicada);

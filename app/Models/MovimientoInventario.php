@@ -8,7 +8,7 @@ class MovimientoInventario extends Model
 {
     protected $table = 'movimientos_inventario';
 
-    protected $fillable = ['comanda_id', 'materia_prima_id', 'compra_id', 'fecha_movimiento', 'costo_unitario', 'cantidad_movimiento', 'tipo_movimiento', 'nota'];
+    protected $fillable = ['comanda_id', 'comanda_detalle_id', 'materia_prima_id', 'compra_id', 'fecha_movimiento', 'costo_unitario', 'cantidad_movimiento', 'tipo_movimiento', 'nota'];
 
     protected $casts = ['fecha_movimiento' => 'datetime'];
 

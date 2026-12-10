@@ -270,4 +270,102 @@ class ComandaEdicionAnulacionTest extends TestCase
             ->postJson("/comandas/{$comanda->id}/anular")
             ->assertStatus(403);
     }
+
+    private function prepararReceta(float $stock = 10): MateriaPrima
+    {
+        $mp = MateriaPrima::create([
+            'nombre' => 'Carne molida',
+            'unidad_medida' => 'kg',
+            'stock_actual' => $stock,
+            'stock_minimo' => 1,
+            'costo_unitario_usd' => 4,
+        ]);
+
+        $receta = Receta::create(['nombre' => 'Receta Hamburguesa', 'costo_total_usd' => 4]);
+        RecetaDetalle::create([
+            'receta_id' => $receta->id,
+            'materia_prima_id' => $mp->id,
+            'cantidad_requerida' => 1,
+        ]);
+        $receta->recalcularCosto();
+
+        $this->producto->update(['receta_id' => $receta->id]);
+
+        return $mp;
+    }
+
+    public function test_editar_agregar_linea_tras_entrega_descuenta_stock_nuevo(): void
+    {
+        $mp = $this->prepararReceta(10);
+        $comanda = $this->crearComanda(1);
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar'];
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
+
+        $this->assertEqualsWithDelta(7.0, (float) $mp->fresh()->stock_actual, 0.0001);
+        $this->assertSame(2, $comanda->fresh()->comandaDetalles()->count());
+        $this->assertDatabaseHas('movimientos_inventario', [
+            'comanda_id' => $comanda->id,
+            'tipo_movimiento' => 'salida',
+            'cantidad_movimiento' => 2,
+        ]);
+    }
+
+    public function test_editar_disminuir_cantidad_devuelve_stock(): void
+    {
+        $mp = $this->prepararReceta(10);
+        $comanda = $this->crearComanda(3);
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(7.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[0]['cantidad'] = 1;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
+
+        $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
+    }
+
+    public function test_editar_quitar_linea_devuelve_stock(): void
+    {
+        $mp = $this->prepararReceta(10);
+
+        $comanda = app(ComandaService::class)->crearComandaConLineas(
+            ['usuario_id' => $this->user->id, 'nombre_cliente_temporal' => 'Mesa 1'],
+            [
+                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+            ]
+        );
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(8.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        $lineas = $this->lineas($comanda);
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => [$lineas[0]]])->assertStatus(200);
+
+        $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
+        $this->assertSame(1, $comanda->fresh()->comandaDetalles()->count());
+    }
+
+    public function test_editar_en_montar_no_descuenta_hasta_la_entrega(): void
+    {
+        $mp = $this->prepararReceta(10);
+        $comanda = $this->crearComanda(1);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'];
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
+        $this->assertEqualsWithDelta(10.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(8.0, (float) $mp->fresh()->stock_actual, 0.0001);
+    }
 }
