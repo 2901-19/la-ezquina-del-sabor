@@ -174,6 +174,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:gestionar_creditos')->group(function () {
         Route::get('/creditos', [CreditoController::class, 'index'])->name('creditos.index');
         Route::get('/creditos/data', [CreditoController::class, 'data'])->name('creditos.data');
+        Route::get('/creditos/{credito}', [CreditoController::class, 'show'])->name('creditos.show');
+        Route::post('/creditos/{credito}/abonos', [CreditoController::class, 'abonar'])->name('creditos.abonar');
     });
 
     // Jornada
