@@ -253,6 +253,20 @@ class ComandaService
             ]);
         }
 
+        // FR-013: la comanda cierra cuando todo está entregado y pagado,
+        // sin importar si el cobro ocurrió antes o después de la entrega.
+        $comanda->refresh();
+        $todasEntregadas = ! $comanda->comandaDetalles()->where('entregado', false)->exists();
+        $saldo = app(PagoService::class)->saldoPendiente($comanda);
+
+        if ($todasEntregadas && $saldo <= 0) {
+            $comanda->update(['estado_comanda' => 'cerrada']);
+        } elseif ($todasEntregadas) {
+            $comanda->update(['estado_comanda' => 'cobrar']);
+        } elseif ($comanda->estado_comanda === 'montar') {
+            $comanda->update(['estado_comanda' => 'entrega']);
+        }
+
         return $linea;
     }
 
