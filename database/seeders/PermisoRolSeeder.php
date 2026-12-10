@@ -21,6 +21,7 @@ class PermisoRolSeeder extends Seeder
         $recepcion->permisos()->sync($this->ids([
             'crear_comanda',
             'editar_comanda',
+            'anular_comanda',
             'imprimir_comanda',
             'marcar_entrega',
             'cobrar',

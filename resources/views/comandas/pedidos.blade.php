@@ -21,6 +21,7 @@
             <option value="entrega" @selected(request()->query('estado') === 'entrega')>Entrega</option>
             <option value="cobrar" @selected(request()->query('estado') === 'cobrar')>Cobrar</option>
             <option value="cerrada" @selected(request()->query('estado') === 'cerrada')>Cerrada</option>
+            <option value="anulada" @selected(request()->query('estado') === 'anulada')>Anulada</option>
         </select>
         <input type="date" class="input-brand" id="fDesde" aria-label="Desde" value="{{ request()->query('desde') }}">
         <input type="date" class="input-brand" id="fHasta" aria-label="Hasta" value="{{ request()->query('hasta') }}">
@@ -99,6 +100,51 @@
             <div class="modal-footer modal-footer-brand">
                 <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn-primary-brand" id="cobroConfirmar">Cobrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditarComanda" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content modal-surface">
+            <div class="modal-header modal-header-brand">
+                <h5 class="modal-title" id="editarComandaTitle">Editar comanda</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="field mb-3">
+                    <label class="label">Notas generales</label>
+                    <textarea id="editarNotas" class="textarea-brand" rows="2" maxlength="500"></textarea>
+                </div>
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th class="col-num" style="width:90px;">Cantidad</th>
+                            <th style="width:150px;">Entrega</th>
+                            <th>Nota</th>
+                            <th style="width:70px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="editarLineasBody"></tbody>
+                </table>
+                <div class="filter-selects">
+                    <select id="editarProductoNuevo" class="select-brand">
+                        <option value="">Agregar producto…</option>
+                        @foreach ($productos as $producto)
+                            <option value="{{ $producto->id }}" data-precio="{{ $producto->precio_usd }}">
+                                {{ $producto->nombre }} ($ {{ number_format((float) $producto->precio_usd, 2, ',', '.') }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <button type="button" class="btn-ghost-brand" id="editarAgregar">Agregar</button>
+                </div>
+                <p class="help-text mt-2">Puedes agregar productos siempre. Solo puedes quitar o modificar líneas que no estén entregadas.</p>
+            </div>
+            <div class="modal-footer modal-footer-brand">
+                <button type="button" class="btn-cancel" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-brand" id="editarGuardar">Guardar cambios</button>
             </div>
         </div>
     </div>
@@ -390,6 +436,164 @@ document.addEventListener('click', function (evento) {
     }
 });
 
+let comandaEnEdicion = null;
+
+document.addEventListener('click', function (evento) {
+    const editar = evento.target.closest('[data-act="editar-comanda"]');
+    if (editar) {
+        abrirEdicion(editar.dataset.id);
+        return;
+    }
+
+    const anular = evento.target.closest('[data-act="anular-comanda"]');
+    if (anular) {
+        anularComanda(anular.dataset.id);
+    }
+});
+
+async function abrirEdicion(id) {
+    const res = await fetch(ENTREGA_SHOW_URL(id), { headers: { 'Accept': 'application/json' } });
+    const comanda = await res.json();
+    comandaEnEdicion = comanda;
+
+    document.getElementById('editarComandaTitle').textContent = 'Editar comanda #' + String(comanda.numero_correlativo_diario).padStart(3, '0');
+    document.getElementById('editarNotas').value = comanda.notas_generales || '';
+
+    const body = document.getElementById('editarLineasBody');
+    body.innerHTML = '';
+    (comanda.comandaDetalles || []).forEach(pintarLineaEdicion);
+
+    window.openModal('modalEditarComanda');
+}
+
+function pintarLineaEdicion(linea, indice) {
+    const entregado = !!linea.entregado;
+    const opciones = Object.keys(ENTREGA_ETIQUETAS).map(function (tipo) {
+        const sel = tipo === linea.tipo_entrega ? ' selected' : '';
+        return '<option value="' + tipo + '"' + sel + '>' + ENTREGA_ETIQUETAS[tipo] + '</option>';
+    }).join('');
+
+    const tr = document.createElement('tr');
+    tr.dataset.lineaId = linea.id || '';
+    tr.dataset.productoId = linea.producto_id || (linea.producto && linea.producto.id) || '';
+    tr.dataset.precio = linea.precio_unitario_usd || (linea.producto && linea.producto.precio_usd) || 0;
+    tr.dataset.entregado = entregado ? '1' : '0';
+    tr.innerHTML = `
+        <td>${linea.producto ? linea.producto.nombre : (linea.producto_nombre || 'Producto')}
+            ${entregado ? '<span class="badge-estado pagado ms-2">Entregado</span>' : ''}</td>
+        <td><input type="number" class="input-brand editar-cantidad" min="1" max="99" value="${linea.cantidad}" ${entregado ? 'disabled' : ''}></td>
+        <td><select class="select-brand editar-tipo" ${entregado ? 'disabled' : ''}>${opciones}</select></td>
+        <td><input type="text" class="input-brand editar-nota" maxlength="255" value="${(linea.nota_producto || '').replace(/"/g, '&quot;')}" ${entregado ? 'disabled' : ''}></td>
+        <td>${entregado ? '' : '<button type="button" class="icon-btn editar-quitar" title="Quitar"><i class="bi bi-trash3"></i></button>'}</td>
+    `;
+    document.getElementById('editarLineasBody').appendChild(tr);
+}
+
+document.getElementById('editarAgregar')?.addEventListener('click', function () {
+    const select = document.getElementById('editarProductoNuevo');
+    const opcion = select.options[select.selectedIndex];
+    if (!select.value) return;
+
+    pintarLineaEdicion({
+        id: null,
+        producto_id: Number(select.value),
+        producto: { id: Number(select.value), nombre: opcion.textContent.trim() },
+        cantidad: 1,
+        tipo_entrega: 'comer_aqui',
+        nota_producto: null,
+        precio_unitario_usd: Number(opcion.dataset.precio || 0),
+        entregado: false,
+    });
+
+    select.value = '';
+});
+
+document.getElementById('editarLineasBody')?.addEventListener('click', function (e) {
+    if (e.target.closest('.editar-quitar')) {
+        e.target.closest('tr').remove();
+    }
+});
+
+document.getElementById('editarGuardar')?.addEventListener('click', async function () {
+    const lineas = Array.from(document.querySelectorAll('#editarLineasBody tr')).map(function (tr) {
+        const cantidad = Number(tr.querySelector('.editar-cantidad')?.value || 1);
+
+        return {
+            id: tr.dataset.lineaId ? Number(tr.dataset.lineaId) : null,
+            producto_id: Number(tr.dataset.productoId),
+            cantidad: cantidad,
+            tipo_entrega: tr.querySelector('.editar-tipo')?.value || 'comer_aqui',
+            nota: tr.querySelector('.editar-nota')?.value || null,
+        };
+    });
+
+    if (!lineas.length) {
+        showToast('La comanda debe tener al menos un producto', 'error');
+        return;
+    }
+
+    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    const res = await fetch('{{ url('/comandas') }}/' + comandaEnEdicion.id, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': token || '',
+            'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+            notas_generales: document.getElementById('editarNotas').value || null,
+            lineas: lineas,
+        }),
+    });
+
+    const body = await res.json();
+
+    if (!res.ok || !body.success) {
+        const texto = body.errors ? Object.values(body.errors).flat().join(' ') : (body.message || 'No se pudo editar.');
+        showToast(texto, 'error');
+        return;
+    }
+
+    window.closeModal('modalEditarComanda');
+    showToast(body.message, 'success');
+    recargarTabla();
+});
+
+async function anularComanda(id) {
+    const confirmacion = await window.Swal.fire({
+        title: '¿Anular la comanda?',
+        text: 'Solo se puede anular sin cobros ni productos entregados.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, anular',
+        cancelButtonText: 'Cancelar',
+    });
+
+    if (!confirmacion.isConfirmed) return;
+
+    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    const res = await fetch('{{ url('/comandas') }}/' + id + '/anular', {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': token || '',
+            'Accept': 'application/json',
+        },
+    });
+
+    const body = await res.json();
+
+    if (!res.ok || !body.success) {
+        const texto = body.errors ? Object.values(body.errors).flat().join(' ') : (body.message || 'No se pudo anular.');
+        showToast(texto, 'error');
+        return;
+    }
+
+    showToast(body.message, 'success');
+    recargarTabla();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     initDataTable('tablaComandas', '{{ route("comandas.data") }}' + (function () {
         const params = new URLSearchParams();
@@ -420,7 +624,15 @@ document.addEventListener('DOMContentLoaded', function() {
     if (comandaId) {
         fetch('/comandas/' + comandaId + '/show', { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
-            .then(function (c) { window.renderComanda(c); window.openModal('modalVerComanda'); })
+            .then(function (c) {
+                if (urlParams.get('cobrar') === '1' && c.estado_comanda !== 'cerrada' && c.estado_comanda !== 'anulada') {
+                    abrirCobro(c.id);
+                    return;
+                }
+
+                window.renderComanda(c);
+                window.openModal('modalVerComanda');
+            })
             .catch(function () {});
     }
 });

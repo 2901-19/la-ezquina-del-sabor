@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Comandas\CobrarComandaRequest;
 use App\Http\Requests\Comandas\StoreComandaRequest;
+use App\Http\Requests\Comandas\UpdateComandaRequest;
 use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
@@ -42,6 +43,9 @@ class ComandaController extends Controller
     {
         return view('comandas.pedidos', [
             'estado' => $request->string('estado')->toString(),
+            'productos' => Producto::where('activo', true)
+                ->orderBy('nombre')
+                ->get(['id', 'nombre', 'precio_usd', 'es_combo']),
         ]);
     }
 
@@ -78,12 +82,20 @@ class ComandaController extends Controller
             ->addColumn('acciones', function (Comanda $comanda) {
                 $acciones = '<button class="icon-btn" data-act="ver" data-id="'.$comanda->id.'" title="Ver"><i class="bi bi-eye"></i></button>';
 
-                if (auth()->user()?->can('permiso', 'marcar_entrega') && $comanda->estado_comanda !== 'cerrada') {
+                if (auth()->user()?->can('permiso', 'marcar_entrega') && ! in_array($comanda->estado_comanda, ['cerrada', 'anulada'], true)) {
                     $acciones .= '<button class="icon-btn" data-act="entregar-comanda" data-id="'.$comanda->id.'" title="Entregar"><i class="bi bi-check2-square"></i></button>';
                 }
 
-                if (auth()->user()?->can('permiso', 'cobrar') && $comanda->estado_comanda !== 'cerrada') {
+                if (auth()->user()?->can('permiso', 'cobrar') && ! in_array($comanda->estado_comanda, ['cerrada', 'anulada'], true)) {
                     $acciones .= '<button class="icon-btn" data-act="cobrar-comanda" data-id="'.$comanda->id.'" title="Cobrar"><i class="bi bi-cash-coin"></i></button>';
+                }
+
+                if (auth()->user()?->can('permiso', 'editar_comanda') && $comanda->estado_comanda !== 'anulada') {
+                    $acciones .= '<button class="icon-btn" data-act="editar-comanda" data-id="'.$comanda->id.'" title="Editar"><i class="bi bi-pencil"></i></button>';
+                }
+
+                if (auth()->user()?->can('permiso', 'anular_comanda') && in_array($comanda->estado_comanda, ['montar', 'entrega', 'cobrar'], true)) {
+                    $acciones .= '<button class="icon-btn" data-act="anular-comanda" data-id="'.$comanda->id.'" title="Anular"><i class="bi bi-x-circle"></i></button>';
                 }
 
                 if (auth()->user()?->can('permiso', 'imprimir_comanda')) {
@@ -98,6 +110,36 @@ class ComandaController extends Controller
             })
             ->rawColumns(['acciones'])
             ->make(true);
+    }
+
+    public function editar(UpdateComandaRequest $request, Comanda $comanda)
+    {
+        $comanda = $this->comandas->editar(
+            $comanda,
+            $request->validated(),
+            $request->input('lineas', [])
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' actualizada.',
+            'data' => [
+                'estado' => $comanda->estado_comanda,
+                'total_usd' => (float) $comanda->total_usd,
+                'total_ve' => (float) $comanda->total_ve,
+            ],
+        ]);
+    }
+
+    public function anular(Comanda $comanda)
+    {
+        $comanda = $this->comandas->anular($comanda);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' anulada. El número no se reutiliza.',
+            'data' => ['estado' => $comanda->estado_comanda],
+        ]);
     }
 
     public function show(Comanda $comanda)
@@ -169,7 +211,7 @@ class ComandaController extends Controller
         }
 
         $comandas = Comanda::with('cliente')
-            ->where('estado_comanda', '!=', 'cerrada')
+            ->whereNotIn('estado_comanda', ['cerrada', 'anulada'])
             ->where(function ($query) use ($texto) {
                 if (ctype_digit($texto)) {
                     $query->where('numero_correlativo_diario', (int) $texto);

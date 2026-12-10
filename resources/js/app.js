@@ -408,7 +408,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function renderComanda(c) {
     var num = String(c.numero_correlativo_diario).padStart(3, '0');
-    var estadoMap = { montar: { label: 'Montar', cls: 'bg-info' }, entrega: { label: 'Entrega', cls: 'bg-primary' }, cobrar: { label: 'Cobrar', cls: 'bg-warning text-dark' }, cerrada: { label: 'Cerrada', cls: 'bg-secondary' } };
+    var estadoMap = { montar: { label: 'Montar', cls: 'bg-info' }, entrega: { label: 'Entrega', cls: 'bg-primary' }, cobrar: { label: 'Cobrar', cls: 'bg-warning text-dark' }, cerrada: { label: 'Cerrada', cls: 'bg-secondary' }, anulada: { label: 'Anulada', cls: 'bg-danger' } };
     var est = estadoMap[c.estado_comanda] || { label: c.estado_comanda, cls: 'bg-secondary' };
     var cliente = (c.cliente && c.cliente.nombre) ? c.cliente.nombre : (c.nombre_cliente_temporal || 'Sin cliente');
     var telefono = (c.cliente && c.cliente.telefono) ? c.cliente.telefono : (c.telefono_delivery || '—');

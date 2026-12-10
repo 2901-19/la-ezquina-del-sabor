@@ -144,6 +144,30 @@ Alpine.data('posApp', (config) => ({
             })),
         };
 
+        const resumen = this.carrito.map((linea) =>
+            `${linea.cantidad}× ${linea.nombre} (${linea.tipo_entrega === 'comer_aqui' ? 'Aquí' : linea.tipo_entrega})`
+        ).join('<br>');
+        const cliente = this.clienteId
+            ? (this.clientes.find((c) => String(c.id) === String(this.clienteId))?.nombre ?? '')
+            : this.nombreTemporal.trim();
+
+        const confirmacion = await window.Swal.fire({
+            title: '¿Crear la comanda?',
+            html: '<div class="text-start"><strong>Cliente:</strong> ' + (cliente || 'Sin cliente') +
+                '<br><strong>Productos:</strong><br>' + resumen +
+                '<hr class="my-2"><strong>Total:</strong> ' + this.formatoUsd(this.totalUsd) +
+                ' / ' + this.formatoBs(this.totalBs) + '</div>',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Crear comanda',
+            cancelButtonText: 'Cancelar',
+        });
+
+        if (!confirmacion.isConfirmed) {
+            this.enviando = false;
+            return;
+        }
+
         try {
             const response = await fetch(config.storeUrl, {
                 method: 'POST',
@@ -176,15 +200,28 @@ Alpine.data('posApp', (config) => ({
 
             const ticketUrl = config.ticketUrl.replace('__ID__', body.data.id);
 
+            const cobrarUrl = config.cobrarUrl.replace('__ID__', body.data.id);
+            const self = this;
+
             window.Swal.fire({
                 icon: 'success',
                 title: 'Comanda #' + numero,
                 html: 'Total: <strong>' + this.formatoUsd(body.data.total_usd) + '</strong><br>' + this.formatoBs(body.data.total_ve) +
                     '<br><a class="btn btn-sm btn-outline-secondary mt-2" target="_blank" rel="noopener" href="' + ticketUrl + '">Imprimir comanda</a>',
-                confirmButtonText: 'Nueva comanda',
-            });
+                showDenyButton: true,
+                showCancelButton: true,
+                confirmButtonText: 'Cobrar ahora',
+                denyButtonText: 'Solo enviar a cocina',
+                cancelButtonText: 'Nueva comanda',
+                denyButtonColor: '#6c757d',
+            }).then(function (resultado) {
+                if (resultado.isConfirmed) {
+                    window.location.href = cobrarUrl;
+                    return;
+                }
 
-            this.resetFormulario();
+                self.resetFormulario();
+            });
         } catch (error) {
             window.Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo conectar con el servidor.' });
         } finally {

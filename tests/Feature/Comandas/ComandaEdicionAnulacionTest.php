@@ -1,0 +1,275 @@
+<?php
+
+namespace Tests\Feature\Comandas;
+
+use App\Models\Categoria;
+use App\Models\Cliente;
+use App\Models\Comanda;
+use App\Models\Jornada;
+use App\Models\MateriaPrima;
+use App\Models\Permiso;
+use App\Models\Producto;
+use App\Models\Receta;
+use App\Models\RecetaDetalle;
+use App\Models\Role;
+use App\Models\Usuario;
+use App\Services\ComandaService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ComandaEdicionAnulacionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $user;
+
+    private Jornada $jornada;
+
+    private Producto $producto;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $role = Role::create(['nombre' => 'Recepcionista', 'descripcion' => 'Recepción']);
+        $permisos = collect(['crear_comanda', 'editar_comanda', 'anular_comanda', 'cobrar', 'marcar_entrega'])
+            ->map(fn (string $codigo) => Permiso::create([
+                'codigo' => $codigo,
+                'descripcion' => $codigo,
+                'modulo' => 'Comandas',
+            ]));
+        $role->permisos()->sync($permisos->pluck('id'));
+
+        $this->user = Usuario::create([
+            'rol_id' => $role->id,
+            'username' => 'recepcion',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Recepción',
+            'activo' => true,
+        ]);
+
+        $this->actingAs($this->user);
+
+        $this->jornada = Jornada::create([
+            'usuario_apertura_id' => $this->user->id,
+            'fecha_apertura' => now(),
+            'tasa_bcv_apertura' => 100,
+            'monto_inicial' => 0,
+            'estado' => 'abierta',
+            'ultimo_numero_comanda' => 0,
+        ]);
+
+        $this->producto = Producto::create([
+            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
+            'nombre' => 'Hamburguesa',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 10,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+    }
+
+    private function crearComanda(int $cantidad = 1, ?Cliente $cliente = null): Comanda
+    {
+        $data = ['usuario_id' => $this->user->id, 'nombre_cliente_temporal' => 'Mesa 1'];
+
+        if ($cliente) {
+            $data['cliente_id'] = $cliente->id;
+            unset($data['nombre_cliente_temporal']);
+        }
+
+        return app(ComandaService::class)->crearComandaConLineas($data, [
+            ['producto_id' => $this->producto->id, 'cantidad' => $cantidad, 'tipo_entrega' => 'llevar'],
+        ]);
+    }
+
+    private function lineas(Comanda $comanda): array
+    {
+        return $comanda->comandaDetalles()->get()->map(fn ($d) => [
+            'id' => $d->id,
+            'producto_id' => $d->producto_id,
+            'cantidad' => (int) $d->cantidad,
+            'tipo_entrega' => $d->tipo_entrega,
+            'nota' => $d->nota_producto,
+        ])->all();
+    }
+
+    public function test_editar_agrega_productos_y_recalcula_el_total(): void
+    {
+        $comanda = $this->crearComanda(1);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui', 'nota' => 'sin salsa'];
+
+        $this->putJson("/comandas/{$comanda->id}", [
+            'notas_generales' => 'Mesa junto a la ventana',
+            'lineas' => $lineas,
+        ])->assertStatus(200)->assertJsonPath('data.total_usd', 30);
+
+        $this->assertSame(2, $comanda->comandaDetalles()->count());
+        $this->assertSame('Mesa junto a la ventana', $comanda->fresh()->notas_generales);
+    }
+
+    public function test_editar_quita_lineas_no_entregadas(): void
+    {
+        $comanda = $this->crearComanda(2);
+        $lineas = $this->lineas($comanda);
+        $primera = $lineas[0];
+        $primera['cantidad'] = 1;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => [$primera]])
+            ->assertStatus(200)
+            ->assertJsonPath('data.total_usd', 10);
+
+        $this->assertSame(1, $comanda->comandaDetalles()->count());
+    }
+
+    public function test_editar_bloquea_quitar_o_modificar_lineas_entregadas(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $comanda->comandaDetalles()->first()->update(['entregado' => true]);
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => []])
+            ->assertStatus(422);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[0]['cantidad'] = 5;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])
+            ->assertStatus(422);
+    }
+
+    public function test_editar_permite_agregar_a_comanda_cerrada_y_la_reabre(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $comanda->comandaDetalles()->update(['entregado' => true]);
+        app(ComandaService::class)->cobrar($comanda, [['metodo_pago' => 'efectivo', 'monto_usd' => 10]]);
+
+        $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'];
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', 'cobrar')
+            ->assertJsonPath('data.total_usd', 20);
+    }
+
+    public function test_editar_bloquea_un_total_menor_a_lo_pagado(): void
+    {
+        $comanda = $this->crearComanda(3);
+        app(ComandaService::class)->cobrar($comanda, [['metodo_pago' => 'efectivo', 'monto_usd' => 20]]);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[0]['cantidad'] = 1;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])
+            ->assertStatus(422);
+    }
+
+    public function test_editar_no_cambia_el_cliente(): void
+    {
+        $cliente = Cliente::create(['nombre' => 'Ana', 'telefono' => '0412']);
+        $otro = Cliente::create(['nombre' => 'Luis', 'telefono' => '0414']);
+        $comanda = $this->crearComanda(1, $cliente);
+
+        $this->putJson("/comandas/{$comanda->id}", [
+            'cliente_id' => $otro->id,
+            'lineas' => $this->lineas($comanda),
+        ])->assertStatus(200);
+
+        $this->assertSame($cliente->id, (int) $comanda->fresh()->cliente_id);
+    }
+
+    public function test_anular_comanda_sin_pagos_ni_entregas(): void
+    {
+        $comanda = $this->crearComanda(1);
+
+        $this->postJson("/comandas/{$comanda->id}/anular")
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', 'anulada');
+
+        $this->assertSame('anulada', $comanda->fresh()->estado_comanda);
+    }
+
+    public function test_anular_bloquea_con_pagos(): void
+    {
+        $comanda = $this->crearComanda(1);
+        app(ComandaService::class)->cobrar($comanda, [['metodo_pago' => 'efectivo', 'monto_usd' => 5]]);
+
+        $this->postJson("/comandas/{$comanda->id}/anular")->assertStatus(422);
+    }
+
+    public function test_anular_bloquea_con_productos_entregados(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $comanda->comandaDetalles()->first()->update(['entregado' => true]);
+
+        $this->postJson("/comandas/{$comanda->id}/anular")->assertStatus(422);
+    }
+
+    public function test_anular_bloquea_comanda_cerrada(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $comanda->comandaDetalles()->update(['entregado' => true]);
+        app(ComandaService::class)->cobrar($comanda, [['metodo_pago' => 'efectivo', 'monto_usd' => 10]]);
+
+        $this->postJson("/comandas/{$comanda->id}/anular")->assertStatus(422);
+    }
+
+    public function test_anular_devuelve_el_stock_consumido(): void
+    {
+        $mp = MateriaPrima::create([
+            'nombre' => 'Carne',
+            'unidad_medida' => 'kg',
+            'stock_actual' => 10,
+            'stock_minimo' => 2,
+            'costo_unitario_usd' => 2,
+        ]);
+        $receta = Receta::create(['nombre' => 'Receta', 'descripcion' => null, 'costo_total_usd' => 2]);
+        RecetaDetalle::create(['receta_id' => $receta->id, 'materia_prima_id' => $mp->id, 'cantidad_requerida' => 1]);
+        $this->producto->update(['receta_id' => $receta->id]);
+
+        $comanda = $this->crearComanda(2);
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(8.0, (float) $mp->fresh()->stock_actual, 0.001);
+
+        $this->postJson("/comandas/{$comanda->id}/anular")->assertStatus(200);
+
+        $this->assertEqualsWithDelta(10.0, (float) $mp->fresh()->stock_actual, 0.001);
+        $this->assertSame('anulada', $comanda->fresh()->estado_comanda);
+    }
+
+    public function test_el_numero_no_se_reutiliza_al_anular(): void
+    {
+        $primera = $this->crearComanda(1);
+        $this->postJson("/comandas/{$primera->id}/anular")->assertStatus(200);
+
+        $segunda = $this->crearComanda(1);
+
+        $this->assertSame(2, (int) $segunda->numero_correlativo_diario);
+        $this->assertNotSame($primera->numero_correlativo_diario, $segunda->numero_correlativo_diario);
+    }
+
+    public function test_editar_y_anular_requieren_permiso(): void
+    {
+        $role = Role::create(['nombre' => 'Sin permisos', 'descripcion' => 'Nada']);
+        $usuario = Usuario::create([
+            'rol_id' => $role->id,
+            'username' => 'nadie',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Nadie',
+            'activo' => true,
+        ]);
+        $comanda = $this->crearComanda(1);
+
+        $this->actingAs($usuario)
+            ->putJson("/comandas/{$comanda->id}", ['lineas' => $this->lineas($comanda)])
+            ->assertStatus(403);
+
+        $this->actingAs($usuario)
+            ->postJson("/comandas/{$comanda->id}/anular")
+            ->assertStatus(403);
+    }
+}

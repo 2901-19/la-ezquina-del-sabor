@@ -136,6 +136,40 @@ class StockService
     }
 
     /**
+     * Devuelve al stock el consumo de una comanda anulada. Elimina las
+     * salidas de esa comanda y registra la entrada de reversión.
+     */
+    public function revertirPorComanda(Comanda $comanda): void
+    {
+        $salidas = MovimientoInventario::where('comanda_id', $comanda->id)
+            ->where('tipo_movimiento', 'salida')
+            ->get();
+
+        foreach ($salidas as $salida) {
+            $materia = MateriaPrima::lockForUpdate()->find($salida->materia_prima_id);
+
+            if (! $materia) {
+                continue;
+            }
+
+            $materia->increment('stock_actual', (float) $salida->cantidad_movimiento);
+            $materia->update(['ultima_actualizacion' => now()]);
+
+            MovimientoInventario::create([
+                'comanda_id' => $comanda->id,
+                'materia_prima_id' => $materia->id,
+                'fecha_movimiento' => now(),
+                'costo_unitario' => $salida->costo_unitario,
+                'cantidad_movimiento' => $salida->cantidad_movimiento,
+                'tipo_movimiento' => 'entrada',
+                'nota' => 'Reversión por anulación de comanda #'.$comanda->numero_correlativo_diario,
+            ]);
+
+            $salida->delete();
+        }
+    }
+
+    /**
      * @return array<int, array{cantidad: float, costo: float}>
      */
     public function consumoPorComanda(Comanda $comanda): array

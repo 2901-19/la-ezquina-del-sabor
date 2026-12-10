@@ -154,7 +154,12 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('permiso:editar_comanda')->group(function () {
+        Route::match(['put', 'patch'], '/comandas/{comanda}', [ComandaController::class, 'editar'])->name('comandas.update');
         Route::post('/comandas/{comanda}/estado', [ComandaController::class, 'cambiarEstado'])->name('comandas.estado');
+    });
+
+    Route::middleware('permiso:anular_comanda')->group(function () {
+        Route::post('/comandas/{comanda}/anular', [ComandaController::class, 'anular'])->name('comandas.anular');
     });
 
     Route::middleware('permiso:imprimir_comanda')->group(function () {

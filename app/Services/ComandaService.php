@@ -153,6 +153,12 @@ class ComandaService
                 ]);
             }
 
+            if ($comanda->estado_comanda === 'anulada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'La comanda está anulada y no se puede cobrar.',
+                ]);
+            }
+
             $pagoService = app(PagoService::class);
             $saldo = $pagoService->saldoPendiente($comanda);
 
@@ -235,6 +241,169 @@ class ComandaService
             ]);
 
             return $comanda;
+        });
+    }
+
+    /**
+     * Edita una comanda: agrega productos siempre; quita o modifica líneas
+     * solo si no están entregadas. El cliente no se puede cambiar.
+     *
+     * @param  array<int, array{id?: int|null, producto_id: int, cantidad: int, tipo_entrega: string, nota?: string|null}>  $lineas
+     */
+    public function editar(Comanda $comanda, array $data, array $lineas): Comanda
+    {
+        return DB::transaction(function () use ($comanda, $data, $lineas) {
+            $comanda = Comanda::whereKey($comanda->id)->lockForUpdate()->firstOrFail();
+
+            if ($comanda->estado_comanda === 'anulada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'No se puede editar una comanda anulada.',
+                ]);
+            }
+
+            $existentes = $comanda->comandaDetalles()->get()->keyBy('id');
+            $idsEnviados = collect($lineas)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+
+            // Quitar líneas: solo las no entregadas.
+            foreach ($existentes as $detalle) {
+                if (in_array((int) $detalle->id, $idsEnviados, true)) {
+                    continue;
+                }
+
+                if ($detalle->entregado) {
+                    throw ValidationException::withMessages([
+                        'lineas' => 'No puedes quitar un producto ya entregado.',
+                    ]);
+                }
+
+                $detalle->delete();
+            }
+
+            foreach ($lineas as $linea) {
+                $id = isset($linea['id']) ? (int) $linea['id'] : null;
+
+                if ($id) {
+                    $detalle = $existentes->get($id);
+
+                    if (! $detalle) {
+                        throw ValidationException::withMessages([
+                            'lineas' => 'Una de las líneas no pertenece a la comanda.',
+                        ]);
+                    }
+
+                    $cambios = [
+                        'cantidad' => (int) $linea['cantidad'],
+                        'tipo_entrega' => $linea['tipo_entrega'],
+                        'nota_producto' => $linea['nota'] ?? null,
+                    ];
+
+                    $cambiaAlgo = (int) $detalle->cantidad !== $cambios['cantidad']
+                        || $detalle->tipo_entrega !== $cambios['tipo_entrega']
+                        || (string) $detalle->nota_producto !== (string) $cambios['nota_producto'];
+
+                    if ($detalle->entregado) {
+                        if ($cambiaAlgo) {
+                            throw ValidationException::withMessages([
+                                'lineas' => 'No puedes modificar un producto ya entregado.',
+                            ]);
+                        }
+
+                        continue;
+                    }
+
+                    $detalle->update($cambios);
+
+                    continue;
+                }
+
+                $this->agregarProducto(
+                    $comanda,
+                    (int) $linea['producto_id'],
+                    (int) $linea['cantidad'],
+                    $linea['tipo_entrega'],
+                    $linea['nota'] ?? null
+                );
+            }
+
+            if (! $comanda->comandaDetalles()->exists()) {
+                throw ValidationException::withMessages([
+                    'lineas' => 'La comanda debe tener al menos un producto.',
+                ]);
+            }
+
+            if (array_key_exists('notas_generales', $data)) {
+                $comanda->update(['notas_generales' => $data['notas_generales']]);
+            }
+
+            $this->calcularTotales($comanda, (float) $comanda->tasa_bcv_aplicada);
+
+            $pagado = app(PagoService::class)->totalPagado($comanda);
+            $total = round((float) $comanda->fresh()->total_usd, 2);
+
+            if ($total < $pagado) {
+                throw ValidationException::withMessages([
+                    'lineas' => 'El nuevo total ($ '.number_format($total, 2, ',', '.').') no puede ser menor a lo ya pagado ($ '.number_format($pagado, 2, ',', '.').').',
+                ]);
+            }
+
+            if ($comanda->estado_comanda === 'cerrada' && $total > $pagado) {
+                $comanda->update(['estado_comanda' => 'cobrar']);
+            }
+
+            $comanda = $comanda->fresh(['comandaDetalles.producto', 'pagos']);
+
+            AuditoriaService::registrarAccion('editar_comanda', $comanda, [
+                'total_usd' => (float) $comanda->total_usd,
+                'lineas' => $comanda->comandaDetalles->count(),
+            ]);
+
+            return $comanda;
+        });
+    }
+
+    /**
+     * Anula una comanda sin cobros y sin productos entregados. Devuelve al
+     * stock lo consumido y conserva el número (no se reutiliza).
+     */
+    public function anular(Comanda $comanda): Comanda
+    {
+        return DB::transaction(function () use ($comanda) {
+            $comanda = Comanda::whereKey($comanda->id)->lockForUpdate()->firstOrFail();
+
+            if ($comanda->estado_comanda === 'anulada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'La comanda ya está anulada.',
+                ]);
+            }
+
+            if ($comanda->estado_comanda === 'cerrada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'No se puede anular una comanda cerrada.',
+                ]);
+            }
+
+            if ($comanda->pagos()->exists()) {
+                throw ValidationException::withMessages([
+                    'comanda' => 'No se puede anular una comanda con pagos registrados.',
+                ]);
+            }
+
+            if ($comanda->comandaDetalles()->where('entregado', true)->exists()) {
+                throw ValidationException::withMessages([
+                    'comanda' => 'No se puede anular una comanda con productos entregados.',
+                ]);
+            }
+
+            app(StockService::class)->revertirPorComanda($comanda);
+
+            $comanda->update(['estado_comanda' => 'anulada']);
+
+            AuditoriaService::registrarAccion('anular_comanda', $comanda, [
+                'numero' => (int) $comanda->numero_correlativo_diario,
+                'total_usd' => (float) $comanda->total_usd,
+            ]);
+
+            return $comanda->fresh(['comandaDetalles.producto', 'pagos']);
         });
     }
 

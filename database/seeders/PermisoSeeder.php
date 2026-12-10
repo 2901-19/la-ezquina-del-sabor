@@ -13,7 +13,7 @@ class PermisoSeeder extends Seeder
             // Comandas
             ['codigo' => 'crear_comanda', 'descripcion' => 'Crear comanda', 'modulo' => 'Comandas'],
             ['codigo' => 'editar_comanda', 'descripcion' => 'Editar comanda', 'modulo' => 'Comandas'],
-            ['codigo' => 'eliminar_comanda', 'descripcion' => 'Eliminar comanda', 'modulo' => 'Comandas'],
+            ['codigo' => 'anular_comanda', 'descripcion' => 'Anular comanda', 'modulo' => 'Comandas'],
             ['codigo' => 'imprimir_comanda', 'descripcion' => 'Imprimir comanda', 'modulo' => 'Comandas'],
             ['codigo' => 'marcar_entrega', 'descripcion' => 'Marcar como entregado', 'modulo' => 'Comandas'],
             ['codigo' => 'cobrar', 'descripcion' => 'Procesar cobro', 'modulo' => 'Comandas'],
