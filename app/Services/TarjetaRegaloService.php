@@ -29,7 +29,7 @@ class TarjetaRegaloService
             ]);
         }
 
-        return TarjetaRegalo::create([
+        $tarjeta = TarjetaRegalo::create([
             'cliente_id' => $cliente->id,
             'codigo' => $this->codigoUnico(),
             'valor_usd' => $valor,
@@ -38,6 +38,13 @@ class TarjetaRegaloService
             'fecha_emision' => now()->toDateString(),
             'fecha_expiracion' => $fechaExpiracion,
         ]);
+
+        AuditoriaService::registrarAccion('emitir_tarjeta', $tarjeta, [
+            'puntos_canjeados' => $puntos,
+            'valor_usd' => $tarjeta->valor_usd,
+        ]);
+
+        return $tarjeta;
     }
 
     public function consultar(string $codigo): ?TarjetaRegalo

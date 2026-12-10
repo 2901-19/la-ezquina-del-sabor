@@ -23,6 +23,17 @@ class TicketController extends Controller
         ]);
     }
 
+    public function prueba(Request $request)
+    {
+        $texto = $this->tickets->textoPrueba();
+
+        if ($request->query('formato') === 'texto') {
+            return response($texto, 200)->header('Content-Type', 'text/plain; charset=UTF-8');
+        }
+
+        return response($texto, 200)->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
+
     public function venta(Request $request, Comanda $comanda)
     {
         if ($request->query('formato') === 'texto') {

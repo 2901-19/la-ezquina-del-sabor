@@ -104,7 +104,14 @@ class CierreJornadaService
                 'resumen_cierre_json' => $resumen,
             ]);
 
-            return $jornada->fresh();
+            $jornada = $jornada->fresh();
+
+            AuditoriaService::registrarAccion('cerrar_jornada', $jornada, [
+                'monto_final' => $resumen['monto_final'],
+                'diferencia' => $resumen['diferencia'],
+            ]);
+
+            return $jornada;
         });
     }
 }

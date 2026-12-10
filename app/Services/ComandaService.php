@@ -225,7 +225,16 @@ class ComandaService
                 'estado_comanda' => ($todasEntregadas && $saldoRestante <= 0) ? 'cerrada' : 'cobrar',
             ]);
 
-            return $comanda->fresh(['comandaDetalles.producto', 'pagos']);
+            $comanda = $comanda->fresh(['comandaDetalles.producto', 'pagos']);
+
+            AuditoriaService::registrarAccion('cobrar_comanda', $comanda, [
+                'pagos' => collect($pagos)->map(fn ($p) => [
+                    'metodo_pago' => $p['metodo_pago'] ?? null,
+                    'monto_usd' => $p['monto_usd'] ?? null,
+                ])->all(),
+            ]);
+
+            return $comanda;
         });
     }
 

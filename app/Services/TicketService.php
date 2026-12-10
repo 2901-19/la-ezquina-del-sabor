@@ -23,6 +23,33 @@ class TicketService
     }
 
     /**
+     * Ticket de prueba para validar la impresora configurada.
+     */
+    public function textoPrueba(): string
+    {
+        $negocio = $this->datosNegocio();
+        $lineas = [
+            str_pad($negocio['nombre'], self::ANCHO, ' ', STR_PAD_BOTH),
+        ];
+
+        if ($negocio['telefono'] !== '') {
+            $lineas[] = str_pad('Telf: '.$negocio['telefono'], self::ANCHO, ' ', STR_PAD_BOTH);
+        }
+
+        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = 'PRUEBA DE IMPRESION';
+        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = 'Fecha: '.now()->format('d/m/Y H:i');
+        $lineas[] = 'Impresora: '.((string) Configuracion::obtener('impresora_nombre', 'No configurada') ?: 'No configurada');
+        $lineas[] = 'Ancho: '.self::ANCHO.' caracteres (80 mm)';
+        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_pad('Si lee esto, la impresora funciona', self::ANCHO, ' ', STR_PAD_BOTH);
+        $lineas[] = str_repeat('=', self::ANCHO);
+
+        return implode("\n", $lineas)."\n";
+    }
+
+    /**
      * Datos de la comanda de cocina (FR-009).
      */
     public function comandaCocina(Comanda $comanda): array

@@ -89,6 +89,12 @@
             <span>Cierre de Jornada</span>
         </a>
         @endcan
+        @can('permiso', 'ver_auditoria')
+        <a href="{{ route('sistema.auditoria') }}" class="nav-item" data-module="sistema">
+            <i class="bi bi-shield-check"></i>
+            <span>Auditoría</span>
+        </a>
+        @endcan
         @can('permiso', 'configurar')
         <a href="{{ route('sistema.configuracion') }}" class="nav-item" data-module="configuracion">
             <i class="bi bi-gear"></i>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Configuracion;
+use App\Services\AuditoriaService;
 use App\Services\RecetaCostoService;
 use Illuminate\Http\Request;
 
@@ -35,6 +36,11 @@ class ConfiguracionController extends Controller
         foreach ($validated as $clave => $valor) {
             Configuracion::guardar($clave, $valor);
         }
+
+        AuditoriaService::registrarAccion('actualizar_configuracion', Configuracion::where('clave', 'tasa_bcv')->firstOrFail(), [
+            'tasa_anterior' => $tasaAnterior,
+            'tasa_nueva' => $validated['tasa_bcv'],
+        ]);
 
         $tasaCambio = (float) $tasaAnterior !== (float) $validated['tasa_bcv'];
 

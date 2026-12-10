@@ -41,6 +41,9 @@
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand">Tasa BCV (Bs/USD) <span style="color:var(--danger)">*</span></label>
                 <input type="number" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? config('negocio.tasa_bcv_fallback') }}" step="0.01" min="0" required>
+                @if (! empty($configs['tasa_bcv_actualizada_en']))
+                    <p class="help-text">Última actualización: {{ \Illuminate\Support\Carbon::parse($configs['tasa_bcv_actualizada_en'])->format('d/m/Y H:i') }}</p>
+                @endif
             </div>
         </div>
     </div>
@@ -60,6 +63,12 @@
                 <label class="form-label-brand">Nombre de impresora</label>
                 <input type="text" name="impresora_nombre" class="form-control input-brand" value="{{ $configs['impresora_nombre'] ?? '' }}">
             </div>
+            <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
+                <i class="bi bi-printer"></i> Probar impresión
+            </a>
+            <a href="{{ route('sistema.backup') }}" class="btn-cancel" style="margin-left:8px;">
+                <i class="bi bi-download"></i> Descargar respaldo
+            </a>
         </div>
     </div>
 

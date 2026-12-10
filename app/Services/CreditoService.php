@@ -61,6 +61,13 @@ class CreditoService
                 'estado' => $nuevoSaldo <= 0 ? 'pagado' : 'parcial',
             ]);
 
+            AuditoriaService::registrarAccion('abonar_credito', $credito, [
+                'abono_id' => $abono->id,
+                'monto_usd' => $abono->monto_usd,
+                'metodo_pago' => $abono->metodo_pago,
+                'saldo_pendiente_usd' => $nuevoSaldo,
+            ]);
+
             return $abono;
         });
     }

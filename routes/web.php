@@ -18,6 +18,8 @@ use App\Http\Controllers\Inventario\MovimientoInventarioController;
 use App\Http\Controllers\Jornada\AperturaController;
 use App\Http\Controllers\Jornada\CierreController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\Sistema\AuditoriaController;
+use App\Http\Controllers\Sistema\BackupController;
 use App\Http\Controllers\Sistema\PermisoController;
 use App\Http\Controllers\Sistema\UsuarioController;
 use App\Http\Controllers\TicketController;
@@ -212,9 +214,16 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/sistema/permisos/{rol}', [PermisoController::class, 'update'])->name('sistema.permisos.update');
     });
 
+    Route::middleware('permiso:ver_auditoria')->group(function () {
+        Route::get('/sistema/auditoria', [AuditoriaController::class, 'index'])->name('sistema.auditoria');
+        Route::get('/sistema/auditoria/data', [AuditoriaController::class, 'data'])->name('sistema.auditoria.data');
+    });
+
     // Configuración
     Route::middleware('permiso:configurar')->group(function () {
         Route::get('/sistema/configuracion', [ConfiguracionController::class, 'index'])->name('sistema.configuracion');
         Route::post('/sistema/configuracion', [ConfiguracionController::class, 'update'])->name('sistema.configuracion.update');
+        Route::get('/sistema/configuracion/ticket-prueba', [TicketController::class, 'prueba'])->name('sistema.configuracion.ticket-prueba');
+        Route::get('/sistema/backup', [BackupController::class, 'descargar'])->name('sistema.backup');
     });
 });
