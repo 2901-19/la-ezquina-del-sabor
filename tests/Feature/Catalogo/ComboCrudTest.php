@@ -225,7 +225,7 @@ class ComboCrudTest extends TestCase
             ->assertStatus(200)
             ->assertJson(['success' => true]);
 
-        $this->assertDatabaseMissing('productos', ['id' => $combo->id]);
+        $this->assertSoftDeleted('productos', ['id' => $combo->id]);
     }
 
     public function test_crear_combo_requiere_permiso(): void

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalogo\StoreRecetaRequest;
 use App\Http\Requests\Catalogo\UpdateRecetaRequest;
 use App\Models\MateriaPrima;
+use App\Models\Producto;
 use App\Models\Receta;
 use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
@@ -98,6 +99,13 @@ class RecetaController extends Controller
 
     public function destroy(Receta $receta)
     {
+        if (Producto::where('receta_id', $receta->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede eliminar la receta porque está vinculada a un producto.',
+            ], 409);
+        }
+
         $receta->delete();
 
         return response()->json(['success' => true, 'message' => 'Receta eliminada exitosamente.']);

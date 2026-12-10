@@ -142,7 +142,7 @@ class CompraCrudTest extends TestCase
             ->assertJsonFragment(['materia_prima' => 'Harina']);
     }
 
-    public function test_eliminar_compra_borra_detalles(): void
+    public function test_eliminar_compra_es_borrado_logico(): void
     {
         $mp = $this->crearMateriaPrima();
 
@@ -151,6 +151,7 @@ class CompraCrudTest extends TestCase
 
         $compra->delete();
 
-        $this->assertDatabaseMissing('compra_detalles', ['compra_id' => $compra->id]);
+        $this->assertSoftDeleted('compras', ['id' => $compra->id]);
+        $this->assertDatabaseHas('compra_detalles', ['compra_id' => $compra->id]);
     }
 }

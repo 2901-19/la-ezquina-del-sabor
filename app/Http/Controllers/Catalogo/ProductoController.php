@@ -110,20 +110,12 @@ class ProductoController extends Controller
 
     public function destroy(Producto $producto)
     {
-        $referencias = [];
-
-        if ($producto->comandaDetalles()->exists()) {
-            $referencias[] = 'comandas';
-        }
-
+        // El histórico de comandas se conserva con el borrado lógico, pero un
+        // producto que es componente de un combo no puede desaparecer.
         if ($producto->comboComponentes()->exists()) {
-            $referencias[] = 'combos';
-        }
-
-        if (! empty($referencias)) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se puede eliminar el producto porque está vinculado a '.implode(' y ', $referencias).'.',
+                'message' => 'No se puede eliminar el producto porque es componente de un combo.',
             ], 409);
         }
 

@@ -103,6 +103,15 @@ class ClienteController extends Controller
 
     public function destroy(Cliente $cliente)
     {
+        $saldo = (float) $cliente->creditos()->sum('saldo_pendiente_usd');
+
+        if ($saldo > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede eliminar el cliente porque tiene un crédito pendiente ($ '.number_format($saldo, 2, ',', '.').').',
+            ], 409);
+        }
+
         $cliente->delete();
 
         return response()->json(['success' => true, 'message' => 'Cliente eliminado exitosamente.']);

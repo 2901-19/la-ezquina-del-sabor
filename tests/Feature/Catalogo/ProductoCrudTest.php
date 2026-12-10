@@ -179,10 +179,10 @@ class ProductoCrudTest extends TestCase
         $response = $this->actingAs($this->user)->deleteJson('/catalogo/productos/'.$producto->id);
 
         $response->assertStatus(200)->assertJson(['success' => true]);
-        $this->assertDatabaseMissing('productos', ['id' => $producto->id]);
+        $this->assertSoftDeleted('productos', ['id' => $producto->id]);
     }
 
-    public function test_eliminar_producto_usado_en_comanda_se_bloquea(): void
+    public function test_eliminar_producto_usado_en_comanda_lo_oculta_con_borrado_logico(): void
     {
         $producto = Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
         $jornada = Jornada::create(['fecha_apertura' => now(), 'usuario_apertura_id' => $this->user->id, 'monto_inicial' => 0, 'estado' => 'abierta']);
@@ -191,8 +191,9 @@ class ProductoCrudTest extends TestCase
 
         $response = $this->actingAs($this->user)->deleteJson('/catalogo/productos/'.$producto->id);
 
-        $response->assertStatus(409)->assertJson(['success' => false]);
-        $this->assertDatabaseHas('productos', ['id' => $producto->id]);
+        $response->assertStatus(200);
+        $this->assertSoftDeleted('productos', ['id' => $producto->id]);
+        $this->assertDatabaseHas('comanda_detalles', ['producto_id' => $producto->id]);
     }
 
     public function test_eliminar_producto_componente_de_combo_se_bloquea(): void

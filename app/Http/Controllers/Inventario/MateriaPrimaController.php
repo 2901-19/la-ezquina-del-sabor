@@ -111,6 +111,17 @@ class MateriaPrimaController extends Controller
 
     public function destroy(MateriaPrima $materias_prima)
     {
+        $enReceta = $materias_prima->recetaDetalles()
+            ->whereHas('receta')
+            ->exists();
+
+        if ($enReceta) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede eliminar la materia prima porque está en una receta.',
+            ], 409);
+        }
+
         $materias_prima->delete();
 
         return response()->json(['success' => true, 'message' => 'Materia prima eliminada exitosamente.']);

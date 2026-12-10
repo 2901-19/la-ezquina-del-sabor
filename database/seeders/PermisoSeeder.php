@@ -56,6 +56,9 @@ class PermisoSeeder extends Seeder
             ['codigo' => 'gestionar_permisos', 'descripcion' => 'Configurar permisos por rol', 'modulo' => 'Sistema'],
             ['codigo' => 'configurar', 'descripcion' => 'Configuración del sistema', 'modulo' => 'Sistema'],
             ['codigo' => 'ver_auditoria', 'descripcion' => 'Ver auditoría', 'modulo' => 'Sistema'],
+            ['codigo' => 'ver_papelera', 'descripcion' => 'Ver papelera', 'modulo' => 'Sistema'],
+            ['codigo' => 'restaurar_registro', 'descripcion' => 'Restaurar registros', 'modulo' => 'Sistema'],
+            ['codigo' => 'purgar_registro', 'descripcion' => 'Purgar registros', 'modulo' => 'Sistema'],
         ];
 
         foreach ($permisos as $permiso) {

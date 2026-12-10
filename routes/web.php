@@ -19,6 +19,7 @@ use App\Http\Controllers\Jornada\CierreController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\Sistema\AuditoriaController;
 use App\Http\Controllers\Sistema\BackupController;
+use App\Http\Controllers\Sistema\PapeleraController;
 use App\Http\Controllers\Sistema\PermisoController;
 use App\Http\Controllers\Sistema\UsuarioController;
 use App\Http\Controllers\TicketController;
@@ -210,6 +211,19 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:gestionar_permisos')->group(function () {
         Route::get('/sistema/permisos', [PermisoController::class, 'index'])->name('sistema.permisos.index');
         Route::put('/sistema/permisos/{rol}', [PermisoController::class, 'update'])->name('sistema.permisos.update');
+    });
+
+    Route::middleware('permiso:ver_papelera')->group(function () {
+        Route::get('/sistema/papelera', [PapeleraController::class, 'index'])->name('sistema.papelera');
+        Route::get('/sistema/papelera/{tipo}', [PapeleraController::class, 'data'])->name('sistema.papelera.data');
+    });
+
+    Route::middleware('permiso:restaurar_registro')->group(function () {
+        Route::post('/sistema/papelera/{tipo}/{id}/restaurar', [PapeleraController::class, 'restaurar'])->name('sistema.papelera.restaurar');
+    });
+
+    Route::middleware('permiso:purgar_registro')->group(function () {
+        Route::delete('/sistema/papelera/{tipo}/{id}', [PapeleraController::class, 'purgar'])->name('sistema.papelera.purgar');
     });
 
     Route::middleware('permiso:ver_auditoria')->group(function () {

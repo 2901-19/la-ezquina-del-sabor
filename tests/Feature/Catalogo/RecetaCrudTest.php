@@ -268,7 +268,7 @@ class RecetaCrudTest extends TestCase
         $this->assertDatabaseCount('receta_detalles', 1);
     }
 
-    public function test_eliminar_receta_cascades_detalles(): void
+    public function test_eliminar_receta_la_marca_como_borrada_y_conserva_detalles(): void
     {
         $mp = MateriaPrima::create(['nombre' => 'Carne', 'unidad_medida' => 'kg', 'costo_unitario_usd' => 3.00]);
         $receta = Receta::create(['nombre' => 'Hamburguesa']);
@@ -277,8 +277,8 @@ class RecetaCrudTest extends TestCase
         $response = $this->actingAs($this->user)->delete("/catalogo/recetas/{$receta->id}");
 
         $response->assertStatus(200);
-        $this->assertDatabaseMissing('recetas', ['id' => $receta->id]);
-        $this->assertDatabaseCount('receta_detalles', 0);
+        $this->assertSoftDeleted('recetas', ['id' => $receta->id]);
+        $this->assertDatabaseCount('receta_detalles', 1);
     }
 
     public function test_costo_total_se_calcula_automaticamente(): void
