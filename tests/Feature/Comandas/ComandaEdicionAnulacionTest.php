@@ -6,6 +6,7 @@ use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Jornada;
 use App\Models\MateriaPrima;
+use App\Models\MovimientoInventario;
 use App\Models\Permiso;
 use App\Models\Producto;
 use App\Models\Receta;
@@ -391,5 +392,51 @@ class ComandaEdicionAnulacionTest extends TestCase
         $this->postJson("/comandas/{$comanda->id}/lineas/{$linea->id}/entregar")
             ->assertStatus(422)
             ->assertJsonValidationErrors('jornada');
+    }
+
+    public function test_editar_incrementar_cantidad_descuenta_solo_el_delta(): void
+    {
+        $mp = $this->prepararReceta(10);
+        $comanda = $this->crearComanda(1);
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+        $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[0]['cantidad'] = 3;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
+
+        $this->assertEqualsWithDelta(7.0, (float) $mp->fresh()->stock_actual, 0.0001);
+
+        $salidas = MovimientoInventario::where('comanda_detalle_id', $lineas[0]['id'])
+            ->where('tipo_movimiento', 'salida')
+            ->get();
+
+        $this->assertCount(1, $salidas);
+        $this->assertEqualsWithDelta(3.0, (float) $salidas->first()->cantidad_movimiento, 0.0001);
+    }
+
+    public function test_editar_no_reconcilia_si_las_salidas_son_legadas(): void
+    {
+        $mp = $this->prepararReceta(10);
+        $comanda = $this->crearComanda(1);
+
+        app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
+
+        // Simula una comanda descontada antes de existir `comanda_detalle_id`.
+        MovimientoInventario::where('comanda_id', $comanda->id)
+            ->update(['comanda_detalle_id' => null]);
+
+        $lineas = $this->lineas($comanda);
+        $lineas[0]['cantidad'] = 2;
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
+
+        // El consumo legado no se puede ajustar por línea: no se vuelve a descontar.
+        $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
+        $this->assertSame(1, MovimientoInventario::where('comanda_id', $comanda->id)
+            ->where('tipo_movimiento', 'salida')
+            ->count());
     }
 }

@@ -14,6 +14,8 @@ return new class extends Migration
                 ->after('comanda_id')
                 ->constrained('comanda_detalles')
                 ->onDelete('set null');
+
+            $table->index('comanda_detalle_id');
         });
     }
 

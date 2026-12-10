@@ -132,6 +132,10 @@ class StockService
      */
     public function sincronizarDetalle(ComandaDetalle $detalle): void
     {
+        if ($this->tieneSalidasSinDetalle($detalle->comanda)) {
+            return;
+        }
+
         $deseado = $this->consumoPorDetalle($detalle);
 
         $existentes = MovimientoInventario::where('comanda_detalle_id', $detalle->id)
@@ -265,6 +269,16 @@ class StockService
         return MovimientoInventario::where('comanda_id', $comanda->id)
             ->where('tipo_movimiento', 'salida')
             ->exists();
+    }
+
+    /**
+     * Indica si el consumo se puede ajustar por línea. Las comandas con
+     * salidas legadas (sin `comanda_detalle_id`) se descontaron a nivel
+     * comanda y no admiten reconciliación por línea.
+     */
+    public function puedeReconciliarPorDetalle(Comanda $comanda): bool
+    {
+        return $this->stockDescontado($comanda) && ! $this->tieneSalidasSinDetalle($comanda);
     }
 
     private function tieneSalidasSinDetalle(Comanda $comanda): bool

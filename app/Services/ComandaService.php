@@ -136,12 +136,6 @@ class ComandaService
         });
     }
 
-    /**
-     * Registra el cobro y cierra la comanda cuando ya está toda entregada
-     * (FR-013). Si aún faltan entregas, queda en 'cobrar'.
-     *
-     * @param  array<int, array{metodo_pago: string, monto_usd: float, tarjeta_regalo_id?: int|null}>  $pagos
-     */
     private function exigirJornadaAbierta(): void
     {
         if (! Jornada::where('estado', 'abierta')->exists()) {
@@ -151,6 +145,12 @@ class ComandaService
         }
     }
 
+    /**
+     * Registra el cobro y cierra la comanda cuando ya está toda entregada
+     * (FR-013). Si aún faltan entregas, queda en 'cobrar'.
+     *
+     * @param  array<int, array{metodo_pago: string, monto_usd: float, tarjeta_regalo_id?: int|null}>  $pagos
+     */
     public function cobrar(Comanda $comanda, array $pagos): Comanda
     {
         return DB::transaction(function () use ($comanda, $pagos) {
@@ -300,7 +300,10 @@ class ComandaService
             $idsEnviados = collect($lineas)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
 
             $stock = app(StockService::class);
-            $stockDescontado = $stock->stockDescontado($comanda);
+            // Solo se reconcilia si hay salidas asociadas a cada línea. Las
+            // comandas con salidas legadas (sin comanda_detalle_id) ya se
+            // descontaron a nivel comanda y no se pueden ajustar por línea.
+            $stockDescontado = $stock->puedeReconciliarPorDetalle($comanda);
 
             // Quitar líneas: solo las no entregadas.
             foreach ($existentes as $detalle) {
