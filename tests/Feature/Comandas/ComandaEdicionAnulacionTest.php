@@ -368,4 +368,28 @@ class ComandaEdicionAnulacionTest extends TestCase
         app(ComandaService::class)->cambiarEstado($comanda, 'entrega');
         $this->assertEqualsWithDelta(8.0, (float) $mp->fresh()->stock_actual, 0.0001);
     }
+
+    public function test_no_se_puede_operar_una_comanda_sin_jornada_abierta(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $linea = $comanda->comandaDetalles()->firstOrFail();
+
+        $this->jornada->update(['estado' => 'cerrada']);
+
+        $this->putJson("/comandas/{$comanda->id}", ['lineas' => $this->lineas($comanda)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('jornada');
+
+        $this->postJson("/comandas/{$comanda->id}/anular")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('jornada');
+
+        $this->postJson("/comandas/{$comanda->id}/cobrar", [
+            'pagos' => [['metodo_pago' => 'efectivo', 'monto_usd' => 10]],
+        ])->assertStatus(422)->assertJsonValidationErrors('jornada');
+
+        $this->postJson("/comandas/{$comanda->id}/lineas/{$linea->id}/entregar")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('jornada');
+    }
 }

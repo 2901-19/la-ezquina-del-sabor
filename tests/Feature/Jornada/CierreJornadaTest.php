@@ -5,6 +5,7 @@ namespace Tests\Feature\Jornada;
 use App\Models\AbonoCredito;
 use App\Models\Cliente;
 use App\Models\Comanda;
+use App\Models\Configuracion;
 use App\Models\Credito;
 use App\Models\Jornada;
 use App\Models\Pago;
@@ -182,5 +183,54 @@ class CierreJornadaTest extends TestCase
 
         $this->actingAs($usuario)->get('/jornada/cierre')->assertStatus(403);
         $this->actingAs($usuario)->postJson('/jornada/cerrar', ['monto_final' => 10])->assertStatus(403);
+    }
+
+    public function test_no_se_puede_cerrar_con_comandas_abiertas(): void
+    {
+        Comanda::create([
+            'jornada_id' => $this->jornada->id,
+            'usuario_id' => $this->user->id,
+            'numero_correlativo_diario' => 1,
+            'estado_comanda' => 'cobrar',
+            'tasa_bcv_aplicada' => 100,
+            'total_usd' => 10,
+            'fecha_creacion' => now(),
+        ]);
+
+        $this->actingAs($this->user)
+            ->postJson('/jornada/cerrar', ['monto_final' => 100])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('jornada');
+
+        $this->assertSame('abierta', $this->jornada->fresh()->estado);
+    }
+
+    public function test_las_comandas_anuladas_no_bloquean_el_cierre(): void
+    {
+        Comanda::create([
+            'jornada_id' => $this->jornada->id,
+            'usuario_id' => $this->user->id,
+            'numero_correlativo_diario' => 1,
+            'estado_comanda' => 'anulada',
+            'tasa_bcv_aplicada' => 100,
+            'total_usd' => 10,
+            'fecha_creacion' => now(),
+        ]);
+
+        $this->actingAs($this->user)
+            ->postJson('/jornada/cerrar', ['monto_final' => 100])
+            ->assertStatus(200);
+    }
+
+    public function test_la_apertura_actualiza_la_tasa_del_sistema(): void
+    {
+        $this->jornada->update(['estado' => 'cerrada']);
+
+        $this->actingAs($this->user)
+            ->post('/jornada/abrir', ['tasa_bcv' => 950, 'monto_inicial' => 20])
+            ->assertRedirect('/dashboard');
+
+        $this->assertSame('950', Configuracion::obtener('tasa_bcv'));
+        $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
     }
 }

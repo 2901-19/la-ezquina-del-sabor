@@ -9,6 +9,7 @@ use App\Models\Producto;
 use App\Models\Role;
 use App\Models\Usuario;
 use App\Services\CierreJornadaService;
+use App\Services\ComandaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -151,6 +152,11 @@ class FlujoOperativoTest extends TestCase
             ])->assertStatus(200);
 
             $this->assertSame($esperado, (int) Comanda::latest('id')->firstOrFail()->numero_correlativo_diario);
+        }
+
+        // La jornada no se cierra con comandas abiertas: se anulan primero.
+        foreach (Comanda::all() as $comanda) {
+            app(ComandaService::class)->anular($comanda);
         }
 
         app(CierreJornadaService::class)->cerrar(Jornada::where('estado', 'abierta')->firstOrFail(), 0);

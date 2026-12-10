@@ -142,6 +142,15 @@ class ComandaService
      *
      * @param  array<int, array{metodo_pago: string, monto_usd: float, tarjeta_regalo_id?: int|null}>  $pagos
      */
+    private function exigirJornadaAbierta(): void
+    {
+        if (! Jornada::where('estado', 'abierta')->exists()) {
+            throw ValidationException::withMessages([
+                'jornada' => 'No hay una jornada abierta para esta operación.',
+            ]);
+        }
+    }
+
     public function cobrar(Comanda $comanda, array $pagos): Comanda
     {
         return DB::transaction(function () use ($comanda, $pagos) {
@@ -158,6 +167,8 @@ class ComandaService
                     'comanda' => 'La comanda está anulada y no se puede cobrar.',
                 ]);
             }
+
+            $this->exigirJornadaAbierta();
 
             $pagoService = app(PagoService::class);
             $saldo = $pagoService->saldoPendiente($comanda);
@@ -282,6 +293,8 @@ class ComandaService
                     'comanda' => 'No se puede editar una comanda anulada.',
                 ]);
             }
+
+            $this->exigirJornadaAbierta();
 
             $existentes = $comanda->comandaDetalles()->get()->keyBy('id');
             $idsEnviados = collect($lineas)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
@@ -413,6 +426,8 @@ class ComandaService
                 ]);
             }
 
+            $this->exigirJornadaAbierta();
+
             if ($comanda->estado_comanda === 'cerrada') {
                 throw ValidationException::withMessages([
                     'comanda' => 'No se puede anular una comanda cerrada.',
@@ -451,6 +466,8 @@ class ComandaService
                 'linea' => 'La línea no pertenece a la comanda.',
             ]);
         }
+
+        $this->exigirJornadaAbierta();
 
         if (! $linea->entregado) {
             $linea->update([

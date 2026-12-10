@@ -63,7 +63,7 @@ class CierreJornadaService
             'fecha_apertura' => $jornada->fecha_apertura?->toDateTimeString(),
             'comandas_total' => (clone $comandas)->count(),
             'comandas_cerradas' => (clone $comandas)->where('estado_comanda', 'cerrada')->count(),
-            'comandas_abiertas' => (clone $comandas)->where('estado_comanda', '!=', 'cerrada')->count(),
+            'comandas_abiertas' => (clone $comandas)->whereNotIn('estado_comanda', ['cerrada', 'anulada'])->count(),
             'ventas_usd' => round(array_sum(array_column($porMetodo, 'total')), 2),
             'por_metodo' => $porMetodo,
             'abonos_por_metodo' => $abonosPorMetodo,
@@ -88,6 +88,16 @@ class CierreJornadaService
             if ($jornada->estado !== 'abierta') {
                 throw ValidationException::withMessages([
                     'jornada' => 'La jornada ya está cerrada.',
+                ]);
+            }
+
+            $pendientes = Comanda::where('jornada_id', $jornada->id)
+                ->whereNotIn('estado_comanda', ['cerrada', 'anulada'])
+                ->count();
+
+            if ($pendientes > 0) {
+                throw ValidationException::withMessages([
+                    'jornada' => "No se puede cerrar la jornada: quedan {$pendientes} comanda(s) sin cerrar.",
                 ]);
             }
 
