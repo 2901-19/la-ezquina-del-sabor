@@ -50,24 +50,8 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->username ?? $request->ip());
         });
 
-        RateLimiter::for('api', function ($request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?? $request->ip());
-        });
-
-        RateLimiter::for('crear-comanda', function ($request) {
-            return Limit::perMinute(30)->by($request->user()?->id ?? $request->ip());
-        });
-
         RateLimiter::for('exportar', function ($request) {
             return Limit::perMinute(10)->by($request->user()?->id ?? $request->ip());
-        });
-
-        RateLimiter::for('reportes', function ($request) {
-            return Limit::perMinute(20)->by($request->user()?->id ?? $request->ip());
-        });
-
-        RateLimiter::for('catalogo', function ($request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?? $request->ip());
         });
 
         View::composer('layouts.partials.topbar', function ($view) {

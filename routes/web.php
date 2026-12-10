@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => redirect('/login'));
 
 Route::get('/login', [LoginController::class, 'show'])->name('login');
-Route::post('/login', [LoginController::class, 'login'])->name('login.post');
+Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login')->name('login.post');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth'])->group(function () {
@@ -133,8 +133,11 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permiso:gestionar_usuarios')->group(function () {
         Route::resource('sistema/usuarios', UsuarioController::class)
-            ->except(['show', 'create', 'edit', 'index'])
+            ->except(['show', 'create', 'edit', 'index', 'destroy'])
             ->names('sistema.usuarios');
+
+        Route::patch('/sistema/usuarios/{usuario}/estado', [UsuarioController::class, 'cambiarEstado'])
+            ->name('sistema.usuarios.estado');
     });
 
     // Comandas

@@ -20,6 +20,10 @@ class LoginController extends Controller
             'password' => 'required',
         ]);
 
+        // Un usuario desactivado no puede iniciar sesión aunque su clave sea
+        // correcta. El mensaje es el mismo para no filtrar el estado.
+        $credentials['activo'] = true;
+
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 

@@ -97,5 +97,49 @@ document.addEventListener('DOMContentLoaded', function() {
         {data:'created_at',name:'created_at',render:function(d){return formatDate(d);}},{data:'acciones',name:'acciones',orderable:false,searchable:false}
     ], { '#fRol': 1, '#fEstado': 2 });
 });
+
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-act="estado"]');
+    if (!btn) return;
+
+    e.preventDefault();
+    var activo = btn.getAttribute('data-activo') === '1';
+    var url = btn.getAttribute('data-url');
+
+    Swal.fire({
+        title: activo ? '¿Desactivar usuario?' : '¿Activar usuario?',
+        text: activo
+            ? 'No podrá iniciar sesión, pero sus ventas e historial se conservan.'
+            : 'Volverá a poder iniciar sesión con su contraseña actual.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: activo ? 'Sí, desactivar' : 'Sí, activar',
+        cancelButtonText: 'Cancelar'
+    }).then(function(r) {
+        if (!r.isConfirmed) return;
+
+        var token = document.querySelector('meta[name="csrf-token"]');
+
+        fetch(url, {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.success) {
+                showToast(data.message, 'success');
+                location.reload();
+            } else {
+                showToast(data.message || 'No se pudo cambiar el estado.', 'error');
+            }
+        })
+        .catch(function() { showToast('No se pudo cambiar el estado.', 'error'); });
+    });
+});
 </script>
 @endpush

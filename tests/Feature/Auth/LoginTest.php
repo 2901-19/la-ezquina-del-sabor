@@ -58,6 +58,20 @@ class LoginTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_usuario_inactivo_no_puede_iniciar_sesion(): void
+    {
+        $user = $this->createUserWithRole();
+        $user->update(['activo' => false]);
+
+        $response = $this->post('/login', [
+            'username' => 'testuser',
+            'password' => 'password123',
+        ]);
+
+        $response->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
     public function test_logout(): void
     {
         $user = $this->createUserWithRole();

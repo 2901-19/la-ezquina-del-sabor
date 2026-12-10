@@ -27,13 +27,17 @@ class UsuarioController extends Controller
                 $query->where('activo', $keyword === '1');
             })
             ->addColumn('acciones', function ($usuario) {
+                $esActivo = (bool) $usuario->activo;
+                $etiqueta = $esActivo ? 'Desactivar' : 'Activar';
+                $icono = $esActivo ? 'bi-toggle-on' : 'bi-toggle-off';
+
                 return '
                     <div class="row-actions">
                         <button class="icon-btn" data-act="editar" data-id="'.$usuario->id.'" title="Editar">
                             <i class="bi bi-pencil"></i>
                         </button>
-                        <button class="icon-btn del" data-act="borrar" data-id="'.$usuario->id.'" title="Eliminar">
-                            <i class="bi bi-trash3"></i>
+                        <button class="icon-btn" data-act="estado" data-id="'.$usuario->id.'" data-activo="'.($esActivo ? '1' : '0').'" data-url="'.route('sistema.usuarios.estado', $usuario).'" title="'.$etiqueta.'">
+                            <i class="bi '.$icono.'"></i>
                         </button>
                     </div>
                 ';
@@ -79,10 +83,21 @@ class UsuarioController extends Controller
         return response()->json(['success' => true, 'message' => 'Usuario actualizado exitosamente.']);
     }
 
-    public function destroy(Usuario $usuario)
+    public function cambiarEstado(Usuario $usuario)
     {
-        $usuario->delete();
+        if ((int) $usuario->id === (int) auth()->id() && $usuario->activo) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No puedes desactivar tu propio usuario. Pídeselo a otro administrador.',
+            ], 409);
+        }
 
-        return response()->json(['success' => true, 'message' => 'Usuario eliminado exitosamente.']);
+        $usuario->update(['activo' => ! $usuario->activo]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $usuario->activo ? 'Usuario activado.' : 'Usuario desactivado.',
+            'data' => ['activo' => (bool) $usuario->activo],
+        ]);
     }
 }
