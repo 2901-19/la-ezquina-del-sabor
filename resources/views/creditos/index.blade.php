@@ -3,10 +3,10 @@
 @section('page_title', 'Créditos')
 @section('content')
 <div class="filter-card">
+    <div class="search-box">
+        <input type="text" id="buscar" placeholder="Buscar por cliente…" class="input-brand" aria-label="Buscar crédito" />
+    </div>
     <div class="filter-selects">
-        <div class="search-box">
-            <input type="text" id="buscar" placeholder="Buscar por cliente…" class="input-brand" aria-label="Buscar crédito" />
-        </div>
         <select id="filtroEstado" class="select-brand" aria-label="Filtrar por estado">
             <option value="">Todos los estados</option>
             <option value="pendiente">Pendientes</option>

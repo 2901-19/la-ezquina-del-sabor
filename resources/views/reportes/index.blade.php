@@ -8,7 +8,7 @@
         <input type="date" id="repHasta" class="input-brand" aria-label="Hasta">
         <button class="btn-primary-brand" id="repAplicar"><i class="bi bi-search"></i> Aplicar</button>
     </div>
-    <div class="filter-selects">
+    <div class="filter-selects filter-actions">
         <a class="btn-cancel" id="repExcel" href="#"><i class="bi bi-file-earmark-excel"></i> Excel</a>
         <a class="btn-cancel" id="repPdf" href="#"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
     </div>

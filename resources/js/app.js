@@ -162,7 +162,7 @@ function initDataTable(tableId, url, columns, filters) {
     if (typeof $.fn.DataTable !== 'undefined' && $('#' + tableId).length > 0) {
         var table = $('#' + tableId).DataTable({
             processing: true, serverSide: true, ajax: url,
-            columns: columns, dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>', language: {
+            columns: columns, dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>', language: {
                 search: '', lengthMenu: 'Mostrar _MENU_ entradas',
                 info: 'Mostrando _START_ a _END_ de _TOTAL_',
                 infoEmpty: 'Sin resultados', infoFiltered: '(filtrado de _MAX_)',

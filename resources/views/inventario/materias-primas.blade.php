@@ -509,7 +509,7 @@ function initInventarioDataTable() {
             {data:'costo_unitario_usd', name:'costo_unitario_usd', className:'col-num'},
             {data:'acciones', name:'acciones', orderable:false, searchable:false, className:'text-end'}
         ],
-        dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>',
+        dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>',
         pageLength: 10,
         language: {
             search: '', lengthMenu: 'Mostrar _MENU_', info: 'Mostrando _START_ a _END_ de _TOTAL_',
@@ -534,7 +534,7 @@ function initInventarioDataTable() {
             {data:'total', name:'total', className:'col-num'},
             {data:'acciones', name:'acciones', orderable:false, searchable:false, className:'text-end'}
         ],
-        dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>',
+        dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>',
         pageLength: 10,
         language: {search:'', zeroRecords:'Sin compras registradas.', loadingRecords:'Cargando...', paginate:{first:'<i class="bi bi-chevron-double-left"></i>',last:'<i class="bi bi-chevron-double-right"></i>',next:'<i class="bi bi-chevron-right"></i>',previous:'<i class="bi bi-chevron-left"></i>'}}
     });
@@ -564,7 +564,7 @@ function initInventarioDataTable() {
             {data:'nota', name:'nota', orderable:false, searchable:false},
             {data:'acciones', name:'acciones', orderable:false, searchable:false, className:'text-end'}
         ],
-        dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>',
+        dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>',
         pageLength: 10,
         language: {search:'', zeroRecords:'Sin mermas registradas.', loadingRecords:'Cargando...', paginate:{first:'<i class="bi bi-chevron-double-left"></i>',last:'<i class="bi bi-chevron-double-right"></i>',next:'<i class="bi bi-chevron-right"></i>',previous:'<i class="bi bi-chevron-left"></i>'}}
     });
@@ -593,7 +593,7 @@ function initInventarioDataTable() {
             {data:'costo_unitario', name:'costo_unitario', className:'col-num'},
             {data:'nota', name:'nota', orderable:false, searchable:false}
         ],
-        dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>',
+        dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>',
         pageLength: 10,
         language: {search:'', zeroRecords:'Sin movimientos.', loadingRecords:'Cargando...', paginate:{first:'<i class="bi bi-chevron-double-left"></i>',last:'<i class="bi bi-chevron-double-right"></i>',next:'<i class="bi bi-chevron-right"></i>',previous:'<i class="bi bi-chevron-left"></i>'}}
     });
