@@ -6,6 +6,7 @@ use App\Models\Comanda;
 use App\Models\ComandaDetalle;
 use App\Models\Jornada;
 use App\Models\Producto;
+use App\Models\TarjetaRegalo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -165,7 +166,45 @@ class ComandaService
             // solo cuando el saldo llega a cero y todo está entregado.
             app(StockService::class)->descontarPorComanda($comanda);
 
+            // Tarjetas de regalo: se redime el saldo y el pago se registra por
+            // el monto realmente cubierto.
+            $pagos = collect($pagos)->map(function (array $pago) {
+                if (empty($pago['tarjeta_regalo_id'])) {
+                    return $pago;
+                }
+
+                $tarjeta = TarjetaRegalo::whereKey($pago['tarjeta_regalo_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $pago['monto_usd'] = app(TarjetaRegaloService::class)
+                    ->redimir($tarjeta, (float) $pago['monto_usd']);
+
+                return $pago;
+            })->all();
+
             $pagoService->registrar($comanda, $pagos);
+
+            // Fidelización: los puntos se acumulan una sola vez por comanda,
+            // cuando el saldo queda en cero y hay cliente registrado.
+            $cliente = $comanda->cliente;
+            $saldoTrasPagos = $pagoService->saldoPendiente($comanda->fresh());
+
+            if ($cliente && $saldoTrasPagos <= 0) {
+                $yaAcumulado = $cliente->historialPuntos()
+                    ->where('comanda_id', $comanda->id)
+                    ->where('tipo_operacion', 'acumulacion')
+                    ->exists();
+
+                if (! $yaAcumulado) {
+                    app(PuntosService::class)->acumularPuntos(
+                        $cliente,
+                        (float) $comanda->total_usd,
+                        $comanda,
+                        'Compra #'.$comanda->numero_correlativo
+                    );
+                }
+            }
 
             $montoCredito = round((float) collect($pagos)
                 ->where('metodo_pago', 'credito')

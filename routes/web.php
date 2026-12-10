@@ -6,6 +6,7 @@ use App\Http\Controllers\Catalogo\ComboController;
 use App\Http\Controllers\Catalogo\ProductoController;
 use App\Http\Controllers\Catalogo\RecetaController;
 use App\Http\Controllers\Clientes\ClienteController;
+use App\Http\Controllers\Clientes\TarjetaRegaloController;
 use App\Http\Controllers\ComandaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CreditoController;
@@ -103,7 +104,12 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:ver_clientes')->group(function () {
         Route::get('/clientes', [ClienteController::class, 'index'])->name('clientes.index');
         Route::get('/clientes/data', [ClienteController::class, 'data'])->name('clientes.data');
+        Route::get('/clientes/opciones', [ClienteController::class, 'opciones'])->name('clientes.opciones');
         Route::get('/clientes/{cliente}', [ClienteController::class, 'show'])->name('clientes.show');
+        Route::get('/clientes/{cliente}/ficha', [ClienteController::class, 'ficha'])->name('clientes.ficha');
+        Route::get('/tarjetas', [TarjetaRegaloController::class, 'index'])->name('tarjetas.index');
+        Route::get('/tarjetas/data', [TarjetaRegaloController::class, 'data'])->name('tarjetas.data');
+        Route::get('/tarjetas/consultar', [TarjetaRegaloController::class, 'consultar'])->name('tarjetas.consultar');
     });
 
     Route::middleware('permiso:crear_clientes')->group(function () {
@@ -112,6 +118,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permiso:editar_clientes')->group(function () {
         Route::match(['put', 'patch'], 'clientes/{cliente}', [ClienteController::class, 'update'])->name('clientes.update');
+    });
+
+    Route::middleware('permiso:emitir_tarjetas')->group(function () {
+        Route::post('/tarjetas', [TarjetaRegaloController::class, 'store'])->name('tarjetas.store');
     });
 
     Route::middleware('permiso:eliminar_clientes')->group(function () {

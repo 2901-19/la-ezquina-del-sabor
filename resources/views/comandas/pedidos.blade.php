@@ -84,6 +84,11 @@
                         <option value="credito">Crédito (fiado)</option>
                     </select>
                 </div>
+                <div class="field" id="cobroTarjetaWrap" style="display:none;">
+                    <label class="label">Código de tarjeta de regalo</label>
+                    <input type="text" class="input-brand" id="cobroTarjetaCodigo" placeholder="TRG-…" autocomplete="off">
+                    <p class="help-text" id="cobroTarjetaInfo"></p>
+                </div>
                 <div class="field">
                     <label class="label">Monto recibido (USD)</label>
                     <div class="input-money">
@@ -293,7 +298,49 @@ function abrirCobro(id) {
 }
 
 document.getElementById('cobroMonto')?.addEventListener('input', actualizarCambio);
-document.getElementById('cobroMetodo')?.addEventListener('change', actualizarCambio);
+document.getElementById('cobroMetodo')?.addEventListener('change', function () {
+    actualizarCambio();
+    document.getElementById('cobroTarjetaWrap').style.display = this.value === 'tarjeta' ? '' : 'none';
+    if (this.value !== 'tarjeta') {
+        cobroTarjetaId = null;
+        document.getElementById('cobroTarjetaCodigo').value = '';
+        document.getElementById('cobroTarjetaInfo').textContent = '';
+    }
+});
+
+let cobroTarjetaId = null;
+
+document.getElementById('cobroTarjetaCodigo')?.addEventListener('change', async function () {
+    const codigo = this.value.trim();
+    const info = document.getElementById('cobroTarjetaInfo');
+    cobroTarjetaId = null;
+    info.textContent = '';
+
+    if (!codigo) return;
+
+    const res = await fetch('{{ route("tarjetas.consultar") }}?codigo=' + encodeURIComponent(codigo), {
+        headers: { 'Accept': 'application/json' },
+    });
+    const body = await res.json();
+
+    if (!res.ok || !body.success) {
+        info.textContent = body.message || 'Tarjeta no encontrada.';
+        return;
+    }
+
+    if (body.data.estado !== 'activa') {
+        info.textContent = 'La tarjeta está ' + body.data.estado + '.';
+        return;
+    }
+
+    cobroTarjetaId = body.data.id;
+    const saldoTarjeta = Number(body.data.saldo_usd);
+    info.textContent = 'Saldo disponible: $ ' + saldoTarjeta.toFixed(2);
+
+    const saldoComanda = cobroComanda ? Number(cobroComanda.saldo) : 0;
+    document.getElementById('cobroMonto').value = Math.min(saldoTarjeta, saldoComanda).toFixed(2);
+    actualizarCambio();
+});
 
 document.getElementById('cobroConfirmar')?.addEventListener('click', async function () {
     if (!cobroComanda) return;
@@ -318,7 +365,13 @@ document.getElementById('cobroConfirmar')?.addEventListener('click', async funct
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
         },
-        body: JSON.stringify({ pagos: [{ metodo_pago: metodo, monto_usd: monto }] }),
+        body: JSON.stringify({
+            pagos: [{
+                metodo_pago: metodo,
+                monto_usd: monto,
+                tarjeta_regalo_id: metodo === 'tarjeta' ? cobroTarjetaId : null,
+            }],
+        }),
     });
 
     const body = await res.json();

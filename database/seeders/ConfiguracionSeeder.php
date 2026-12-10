@@ -24,7 +24,7 @@ class ConfiguracionSeeder extends Seeder
             'impresora_nombre' => '',
 
             // Regla de puntos
-            'regla_puntos' => '10',
+            'regla_puntos' => '1',
             'puntos_valor_usd' => '0.10',
 
             // Parámetros de precios

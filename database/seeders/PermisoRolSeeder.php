@@ -28,7 +28,7 @@ class PermisoRolSeeder extends Seeder
             'ver_clientes',
             'crear_clientes',
             'editar_clientes',
-            'ver_canjes',
+            'ver_canjes', 'emitir_tarjetas',
             'gestionar_creditos',
             'abrir_jornada',
             'cierre_jornada',

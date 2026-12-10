@@ -37,6 +37,7 @@ class PermisoSeeder extends Seeder
             ['codigo' => 'editar_clientes', 'descripcion' => 'Editar clientes', 'modulo' => 'Clientes'],
             ['codigo' => 'eliminar_clientes', 'descripcion' => 'Eliminar clientes', 'modulo' => 'Clientes'],
             ['codigo' => 'ver_canjes', 'descripcion' => 'Ver canjes de puntos', 'modulo' => 'Clientes'],
+            ['codigo' => 'emitir_tarjetas', 'descripcion' => 'Emitir tarjetas de regalo', 'modulo' => 'Clientes'],
 
             // Créditos
             ['codigo' => 'gestionar_creditos', 'descripcion' => 'Gestionar créditos', 'modulo' => 'Créditos'],

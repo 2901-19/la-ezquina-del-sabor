@@ -189,7 +189,11 @@ function initDataTable(tableId, url, columns, filters) {
                 table.search(this.value).draw();
             });
         }
+
+        return table;
     }
+
+    return null;
 }
 window.initDataTable = initDataTable;
 

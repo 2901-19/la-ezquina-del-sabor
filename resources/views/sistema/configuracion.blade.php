@@ -68,8 +68,8 @@
         <div class="panel-head"><div class="panel-title">Regla de puntos</div></div>
         <div class="panel-body">
             <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Puntos por cada $1 USD <span style="color:var(--danger)">*</span></label>
-                <input type="number" name="regla_puntos" class="form-control input-brand" value="{{ $configs['regla_puntos'] ?? '10' }}" min="0" required>
+                <label class="form-label-brand">Puntos por cada $1 USD (ej. 1 = 1 punto por dólar) <span style="color:var(--danger)">*</span></label>
+                <input type="number" name="regla_puntos" class="form-control input-brand" value="{{ $configs['regla_puntos'] ?? '1' }}" min="0" required>
             </div>
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand">Valor de cada punto (USD) <span style="color:var(--danger)">*</span></label>

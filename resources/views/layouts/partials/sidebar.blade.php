@@ -53,6 +53,10 @@
             <i class="bi bi-people"></i>
             <span>Clientes</span>
         </a>
+        <a href="{{ route('tarjetas.index') }}" class="nav-item" data-module="clientes">
+            <i class="bi bi-credit-card-2-front"></i>
+            <span>Tarjetas de regalo</span>
+        </a>
         @endcan
         @can('permiso', 'gestionar_creditos')
         <a href="{{ route('creditos.index') }}" class="nav-item" data-module="creditos">
