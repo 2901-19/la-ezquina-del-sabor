@@ -52,6 +52,7 @@
                         <th>Unidad</th>
                         <th class="col-num">Estado</th>
                         <th class="col-num">Existencias</th>
+                        <th class="col-num">Paquetes</th>
                         <th class="col-num">Nivel mínimo</th>
                         <th class="col-num">Costo últ. compra</th>
                         <th style="text-align:right">Acciones</th>
@@ -174,11 +175,18 @@
                             <input type="number" name="stock_minimo" class="input-brand" step="0.01" min="0" value="0" required>
                         </div>
                     </div>
-                    <div class="field">
-                        <label class="label">Costo unitario (USD) <span class="req">*</span></label>
-                        <div class="input-money">
-                            <span class="pre">$</span>
-                            <input type="number" name="costo_unitario_usd" class="input-brand padx" step="0.01" min="0" value="0" required>
+                    <div class="field-2col">
+                        <div class="field">
+                            <label class="label">Costo unitario (USD) <span class="req">*</span></label>
+                            <div class="input-money">
+                                <span class="pre">$</span>
+                                <input type="number" name="costo_unitario_usd" class="input-brand padx" step="0.01" min="0" value="0" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="label">Unidades por paquete</label>
+                            <input type="number" name="unidades_por_paquete" class="input-brand" step="0.01" min="0.01" placeholder="Ej. 12">
+                            <p class="help-text">Opcional. Permite comprar por paquete y mostrar equivalencias.</p>
                         </div>
                     </div>
                 </div>
@@ -224,23 +232,45 @@
                         <select name="materia_prima_id" id="compraMateriaPrima" class="select-brand" required>
                             <option value="">Selecciona una materia prima</option>
                             @foreach($materiasPrimas as $mp)
-                            <option value="{{ $mp->id }}">{{ $mp->nombre }} ({{ $mp->unidad_medida }})</option>
+                            <option value="{{ $mp->id }}" data-paquetes="{{ $mp->unidades_por_paquete }}">{{ $mp->nombre }} ({{ $mp->unidad_medida }})</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="field-2col">
+                    <div class="field">
+                        <label class="label">Forma de compra</label>
+                        <input type="hidden" name="modo_cantidad" id="compraModo" value="unidad">
+                        <div class="seg">
+                            <button type="button" class="active" id="modoUnidad" onclick="setModoCompra('unidad')"><i class="bi bi-box"></i> Por unidad</button>
+                            <button type="button" id="modoPaquete" onclick="setModoCompra('paquete')"><i class="bi bi-boxes"></i> Por paquete</button>
+                        </div>
+                    </div>
+                    <div class="field-2col" id="compraUnidadCampos">
                         <div class="field">
                             <label class="label">Cantidad <span class="req">*</span></label>
-                            <input type="number" name="cantidad" class="input-brand" step="0.01" min="0.01" required>
+                            <input type="number" name="cantidad" id="compraCantidad" class="input-brand" step="0.01" min="0.01">
                         </div>
                         <div class="field">
                             <label class="label">Costo unitario (USD) <span class="req">*</span></label>
                             <div class="input-money">
                                 <span class="pre">$</span>
-                                <input type="number" name="costo_unitario_usd" class="input-brand padx" step="0.01" min="0" required>
+                                <input type="number" name="costo_unitario_usd" id="compraCostoUnitario" class="input-brand padx" step="0.01" min="0">
                             </div>
                         </div>
                     </div>
+                    <div class="field-2col" id="compraPaqueteCampos" style="display:none;">
+                        <div class="field">
+                            <label class="label">Cantidad de paquetes <span class="req">*</span></label>
+                            <input type="number" name="cantidad_paquetes" id="compraCantidadPaquetes" class="input-brand" step="0.01" min="0.01">
+                        </div>
+                        <div class="field">
+                            <label class="label">Precio del paquete (USD) <span class="req">*</span></label>
+                            <div class="input-money">
+                                <span class="pre">$</span>
+                                <input type="number" name="precio_paquete" id="compraPrecioPaquete" class="input-brand padx" step="0.01" min="0.01">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="help-text" id="compraPaqueteAyuda" style="display:none;"></p>
                     <div class="field">
                         <label class="label">Fecha de compra</label>
                         <input type="date" name="fecha_compra" class="input-brand" value="{{ date('Y-m-d') }}">
@@ -365,10 +395,75 @@
 @push('scripts')
 <script>
 var MATERIAS_MP = @json($materiasPrimas->mapWithKeys(fn($mp) => [$mp->id => $mp->nombre]));
+var PAQUETES_MP = @json($materiasPrimas->mapWithKeys(fn($mp) => [$mp->id => (float) ($mp->unidades_por_paquete ?? 0)]));
 var activaTabla = null;
+
+function setModoCompra(modo) {
+    document.getElementById('compraModo').value = modo;
+    document.getElementById('modoUnidad').classList.toggle('active', modo === 'unidad');
+    document.getElementById('modoPaquete').classList.toggle('active', modo === 'paquete');
+    document.getElementById('compraUnidadCampos').style.display = modo === 'unidad' ? '' : 'none';
+    document.getElementById('compraPaqueteCampos').style.display = modo === 'paquete' ? '' : 'none';
+
+    const cantidadUnidad = document.getElementById('compraCantidad');
+    const costoUnidad = document.getElementById('compraCostoUnitario');
+    const cantidadPaquetes = document.getElementById('compraCantidadPaquetes');
+    const precioPaquete = document.getElementById('compraPrecioPaquete');
+
+    cantidadUnidad.required = modo === 'unidad';
+    costoUnidad.required = modo === 'unidad';
+    cantidadPaquetes.required = modo === 'paquete';
+    precioPaquete.required = modo === 'paquete';
+
+    actualizarAyudaPaquete();
+}
+
+function actualizarAyudaPaquete() {
+    const ayuda = document.getElementById('compraPaqueteAyuda');
+    const mpId = document.getElementById('compraMateriaPrima').value;
+    const unidades = Number(PAQUETES_MP[mpId] || 0);
+    const paquetes = Number(document.getElementById('compraCantidadPaquetes')?.value || 0);
+    const precio = Number(document.getElementById('compraPrecioPaquete')?.value || 0);
+
+    if (document.getElementById('compraModo').value !== 'paquete') {
+        ayuda.style.display = 'none';
+        return;
+    }
+
+    ayuda.style.display = '';
+
+    if (!unidades) {
+        ayuda.textContent = 'Esta materia prima no tiene unidades por paquete configuradas. Edítala para poder comprar por paquete.';
+        return;
+    }
+
+    const unidadesTotales = paquetes * unidades;
+    const costoUnitario = precio > 0 ? precio / unidades : 0;
+
+    ayuda.textContent = 'Equivale a ' + unidadesTotales.toFixed(2) + ' unidades · costo unitario $ ' + costoUnitario.toFixed(2) +
+        ' (1 paquete = ' + unidades.toFixed(2) + ')';
+}
+
+['compraMateriaPrima', 'compraCantidadPaquetes', 'compraPrecioPaquete'].forEach(function (id) {
+    document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById(id)?.addEventListener('input', actualizarAyudaPaquete);
+        document.getElementById(id)?.addEventListener('change', actualizarAyudaPaquete);
+    });
+});
 
 document.addEventListener('DOMContentLoaded', function() {
     activaTabla = initInventarioDataTable();
+
+    document.getElementById('modalCompra')?.addEventListener('show.bs.modal', function () {
+        this.querySelector('form').reset();
+        setModoCompra('unidad');
+    });
+
+    document.getElementById('modalMateriaPrima')?.addEventListener('show.bs.modal', function () {
+        if (!/\d+$/.test(this.querySelector('form').getAttribute('action'))) {
+            this.querySelector('[name="unidades_por_paquete"]').value = '';
+        }
+    });
 
     // Cambio de pestaña: re-init datatable visible
     document.querySelectorAll('#tabsInventario .nav-link').forEach(function(tab) {
@@ -409,6 +504,7 @@ function initInventarioDataTable() {
                 }
             },
             {data:'stock_actual', name:'stock_actual', className:'col-num'},
+            {data:'paquetes', name:'paquetes', orderable:false, searchable:false, className:'col-num'},
             {data:'stock_minimo', name:'stock_minimo', className:'col-num'},
             {data:'costo_unitario_usd', name:'costo_unitario_usd', className:'col-num'},
             {data:'acciones', name:'acciones', orderable:false, searchable:false, className:'text-end'}
@@ -570,7 +666,10 @@ document.addEventListener('click', function(e) {
             var c = res.data;
             var det = c.compra_detalles || [];
             var rows = det.map(function(d) {
-                return '<tr><td>'+(d.materia_prima ? d.materia_prima.nombre : d.materia_prima_id)+'</td><td class="col-num">'+Number(d.cantidad).toFixed(2)+'</td><td class="col-num">$ '+Number(d.costo_unitario).toFixed(2)+'</td><td class="col-num">$ '+Number(d.costo_total).toFixed(2)+'</td></tr>';
+                var paquete = d.modo_cantidad === 'paquete'
+                    ? '<br><small class="text-muted">'+Number(d.cantidad_paquetes).toFixed(2)+' paquete(s) × $ '+Number(d.precio_paquete).toFixed(2)+'</small>'
+                    : '';
+                return '<tr><td>'+(d.materia_prima ? d.materia_prima.nombre : d.materia_prima_id)+'</td><td class="col-num">'+Number(d.cantidad).toFixed(2)+paquete+'</td><td class="col-num">$ '+Number(d.costo_unitario).toFixed(2)+'</td><td class="col-num">$ '+Number(d.costo_total).toFixed(2)+'</td></tr>';
             }).join('');
             var html = '<div class="mb-3"><div class="text-muted" style="font-size:12px">Fecha</div><div class="fw-bold">'+(c.fecha_compra || '—')+'</div></div>';
             if (c.nota) html += '<div class="mb-3"><div class="text-muted" style="font-size:12px">Nota</div><div>'+c.nota+'</div></div>';

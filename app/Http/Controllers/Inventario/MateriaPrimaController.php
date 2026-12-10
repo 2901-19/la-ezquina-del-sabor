@@ -40,6 +40,13 @@ class MateriaPrimaController extends Controller
 
         return datatables()->eloquent($query)
             ->addColumn('estado_stock', fn ($mp) => app(StockService::class)->estadoStock($mp))
+            ->addColumn('paquetes', function ($mp) {
+                if (! $mp->unidades_por_paquete) {
+                    return '—';
+                }
+
+                return number_format((float) $mp->stock_actual / (float) $mp->unidades_por_paquete, 2);
+            })
             ->editColumn('stock_actual', function ($mp) {
                 $estado = app(StockService::class)->estadoStock($mp);
 

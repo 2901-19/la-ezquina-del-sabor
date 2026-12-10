@@ -15,8 +15,11 @@ class StoreCompraRequest extends FormRequest
     {
         return [
             'materia_prima_id' => 'required|exists:materias_primas,id',
-            'cantidad' => 'required|numeric|min:0.01',
-            'costo_unitario_usd' => 'required|numeric|min:0',
+            'modo_cantidad' => 'nullable|in:unidad,paquete',
+            'cantidad' => 'required_if:modo_cantidad,unidad,null|nullable|numeric|min:0.01',
+            'costo_unitario_usd' => 'required_if:modo_cantidad,unidad,null|nullable|numeric|min:0',
+            'cantidad_paquetes' => 'required_if:modo_cantidad,paquete|nullable|numeric|min:0.01',
+            'precio_paquete' => 'required_if:modo_cantidad,paquete|nullable|numeric|min:0.01',
             'fecha_compra' => 'nullable|date',
             'nota' => 'nullable|string|max:500',
         ];
@@ -27,7 +30,9 @@ class StoreCompraRequest extends FormRequest
         return [
             'materia_prima_id.required' => 'Debes seleccionar una materia prima.',
             'materia_prima_id.exists' => 'La materia prima seleccionada no existe.',
-            'cantidad.required' => 'La cantidad es obligatoria.',
+            'cantidad.required_if' => 'La cantidad es obligatoria.',
+            'cantidad_paquetes.required_if' => 'Indica cuántos paquetes compraste.',
+            'precio_paquete.required_if' => 'Indica el precio del paquete.',
             'cantidad.min' => 'La cantidad debe ser mayor a cero.',
             'costo_unitario_usd.required' => 'El costo unitario es obligatorio.',
         ];

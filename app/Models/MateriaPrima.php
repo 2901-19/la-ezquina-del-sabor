@@ -12,9 +12,9 @@ class MateriaPrima extends Model
 
     protected $table = 'materias_primas';
 
-    protected $fillable = ['nombre', 'unidad_medida', 'stock_actual', 'stock_minimo', 'costo_unitario_usd', 'ultima_actualizacion'];
+    protected $fillable = ['nombre', 'unidad_medida', 'stock_actual', 'stock_minimo', 'costo_unitario_usd', 'unidades_por_paquete', 'ultima_actualizacion'];
 
-    protected $casts = ['ultima_actualizacion' => 'date'];
+    protected $casts = ['ultima_actualizacion' => 'date', 'unidades_por_paquete' => 'decimal:2'];
 
     public function recetaDetalles(): HasMany
     {

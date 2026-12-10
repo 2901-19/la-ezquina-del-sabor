@@ -19,6 +19,7 @@ class UpdateMateriaPrimaRequest extends FormRequest
             'stock_actual' => 'required|numeric|min:0',
             'stock_minimo' => 'required|numeric|min:0',
             'costo_unitario_usd' => 'required|numeric|min:0',
+            'unidades_por_paquete' => 'nullable|numeric|min:0.01',
         ];
     }
 

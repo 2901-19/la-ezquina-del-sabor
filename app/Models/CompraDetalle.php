@@ -8,7 +8,7 @@ class CompraDetalle extends Model
 {
     protected $table = 'compra_detalles';
 
-    protected $fillable = ['compra_id', 'materia_prima_id', 'cantidad', 'costo_total', 'costo_unitario'];
+    protected $fillable = ['compra_id', 'materia_prima_id', 'modo_cantidad', 'cantidad', 'cantidad_paquetes', 'precio_paquete', 'costo_total', 'costo_unitario'];
 
     public function compra()
     {
