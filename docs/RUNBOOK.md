@@ -113,14 +113,28 @@ firewall permita el puerto 8000 (`sudo ufw allow 8000/tcp`).
 
 ## 5. Respaldos
 
-Manual: **Sistema → Configuración → Descargar respaldo** (genera un `.sql` con
-`pg_dump`). También por consola:
+Manual: **Sistema → Configuración → Descargar respaldo**. La petición encola un
+job (`GenerarRespaldo`) que ejecuta `pg_dump` con un lock para evitar dumps
+simultáneos. Si todavía no hay archivo, la respuesta pide reintentar en unos
+segundos. También por consola:
 
 ```bash
 php artisan backup:crear
 ```
 
 Los archivos quedan en `storage/app/backups/` y se conservan 30 días.
+
+> El respaldo manual requiere un worker de colas. Con `QUEUE_CONNECTION=database`
+> (valor por defecto de `.env.example`), mantener corriendo:
+>
+> ```bash
+> php artisan queue:work --tries=1 --timeout=300
+> ```
+>
+> o crear un servicio systemd análogo a `la-esquina.service` con
+> `ExecStart=/usr/bin/php artisan queue:work --tries=1 --timeout=300`.
+> Si se usa `QUEUE_CONNECTION=sync`, el job corre dentro de la petición (bloquea
+> hasta terminar el dump) y el lock igual evita duplicados.
 
 Automático: programar el scheduler en el cron del servidor:
 
@@ -155,12 +169,33 @@ psql -U la_esquina -d la_ezquina_del_sabor -f storage/app/backups/backup-AAAAMMD
 - Una comanda se puede **anular** solo si no tiene cobros ni productos
   entregados; el número queda reservado (no se reutiliza) y la comanda solo se
   ve en el Historial.
-- Los registros con borrado lógico (productos, recetas, clientes, materias
-  primas, compras y mermas) se pueden **restaurar** o **purgar** desde
-  **Sistema → Papelera**.
+- Los registros con borrado lógico (**productos, recetas, clientes y materias
+  primas**) se pueden **restaurar** o **purgar** desde **Sistema → Papelera**.
+  Compras y mermas ya no se borran: son registros contables/de inventario.
 - El sistema **bloquea** el borrado cuando hay dependencias: receta vinculada a
-  un producto, materia prima dentro de una receta o cliente con crédito
-  pendiente.
+  un producto, materia prima dentro de una receta o con movimientos/compras, o
+  cliente con crédito o comandas.
+- La **purga** (borrado definitivo) solo se permite si el registro nunca se usó;
+  con histórico responde 409 y se conserva.
+- La papelera muestra 25 registros por página con el total, para no ocultar
+  registros viejos.
+
+### Usuarios
+
+- Un usuario no se elimina: se **desactiva** desde **Sistema → Usuarios**. Al
+  desactivarlo no puede iniciar sesión, pero conserva sus ventas e historial.
+- No es posible desactivar el propio usuario; otro administrador debe hacerlo.
+- El login tiene límite de 5 intentos por minuto por usuario/IP.
+
+### Jornada y cobros
+
+- No se puede cobrar, editar, anular ni entregar sin una **jornada abierta**.
+- La jornada **no se cierra** si quedan comandas en estado distinto de
+  `cerrada`/`anulada`; el sistema indica cuántas faltan.
+- La tasa escrita al **abrir** la jornada se guarda también en la configuración:
+  es la tasa que usan comandas, tickets y cierre.
+- Si un pago en efectivo supera el saldo, se registra solo lo aplicado y el
+  cambio se entrega en caja; el crédito nunca puede superar el saldo pendiente.
 
 ### Compras por paquete
 
@@ -178,6 +213,8 @@ psql -U la_esquina -d la_ezquina_del_sabor -f storage/app/backups/backup-AAAAMMD
 ## 7. Lista de verificación (UAT) antes de operar
 
 - [ ] Login con cada rol (admin, recepcionista, cocinero) y permisos correctos.
+- [ ] Un usuario desactivado no puede iniciar sesión y conserva su historial.
+- [ ] No se puede cerrar la jornada con una comanda abierta.
 - [ ] Apertura de jornada con tasa del día.
 - [ ] Comanda con líneas comer aquí, llevar y delivery (teléfono obligatorio).
 - [ ] Impresión de comanda en la térmica (texto legible, 80 mm).

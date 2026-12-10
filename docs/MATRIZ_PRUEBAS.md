@@ -33,7 +33,7 @@ automatizados de `tests/`. Todos los casos corren con PostgreSQL.
 | FR | Caso automatizado |
 | --- | --- |
 | FR-016 CRUD de productos | `Feature/Catalogo/ProductoCrudTest` |
-| FR-017 Categorías | `Feature/Catalogo/CategoriaCrudTest` |
+| FR-017 Categorías | Eliminadas del sistema (ver correcciones B3) |
 | FR-018 Precio indexado al USD | `Feature/Comandas/ComandaCrudTest` |
 | FR-019 Tipo de precio | `Feature/Sistema/ConfiguracionTest` (margen por defecto y margen propio) |
 | FR-020 Combos | `Feature/Catalogo/ComboCrudTest` |
@@ -116,6 +116,24 @@ automatizados de `tests/`. Todos los casos corren con PostgreSQL.
 | Equivalencia editable en materia prima y columna paquetes | `Feature/Inventario/CompraLoteTest` |
 | Descuento de combo por porcentaje o monto fijo | `Feature/Catalogo/ComboCrudTest` |
 | Permisos nuevos (`anular_comanda`, papelera) | `Feature/Sistema/PapeleraTest`, `Feature/Comandas/ComandaEdicionAnulacionTest` |
+
+## Correcciones de auditoría (plan_correcciones B0–B7)
+
+| Tema | Caso automatizado |
+| --- | --- |
+| Usuarios: desactivar en vez de borrar; inactivo no inicia sesión; throttle de login | `Feature/Sistema/UsuarioCrudTest`, `Feature/Auth/LoginTest` |
+| Pagos aplicados al saldo (sin sobrepago) y crédito ≤ saldo | `Feature/Comandas/ComandaCobroTest` |
+| Margen por defecto guardado como JSON y aplicado | `Feature/Sistema/ConfiguracionTest` |
+| Dashboard: solo comandas cerradas de hoy por `fecha_creacion` | `Feature/DashboardTest` |
+| Purga bloqueada con histórico (ventas, combos, créditos, movimientos, recetas) | `Feature/Sistema/PapeleraTest` |
+| Compras y mermas fuera de la papelera (sin borrado lógico) | `Feature/Inventario/CompraCrudTest`, `Feature/Sistema/PapeleraTest` |
+| Papelera paginada (25 por página, total visible) | `Feature/Sistema/PapeleraTest` |
+| Stock por línea: agregar/disminuir/quitar al editar comanda | `Feature/Comandas/ComandaEdicionAnulacionTest` |
+| Emisión de tarjeta atómica (rollback de puntos) | `Feature/Clientes/FidelizacionTest` |
+| Puntos sin la porción pagada con tarjeta de regalo | `Feature/Clientes/FidelizacionTest` |
+| Cierre bloqueado con comandas abiertas; operaciones exigen jornada abierta; apertura fija la tasa | `Feature/Jornada/CierreJornadaTest`, `Feature/Comandas/ComandaEdicionAnulacionTest` |
+| Listado de clientes sin N+1 | `Feature/Clientes/ClienteListadoTest` |
+| Respaldo en cola con lock (sin `pg_dump` en la petición) | `Feature/Sistema/BackupTest` |
 
 ## Flujo de punta a punta
 

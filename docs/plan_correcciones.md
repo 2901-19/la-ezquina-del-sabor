@@ -1,10 +1,11 @@
 # Plan de correcciones (auditoría ponytail) — La Esquina del Sabor
 
-> Estado: **borrador para revisión**. Este documento es el plan normativo de la
-> iteración de correcciones derivada de la auditoría ponytail (18 hallazgos,
-> agrupados por riesgo). Se ejecuta vía `/goal` por bloques, un commit atómico
-> por bloque, con `pint` + `php artisan test` + `npm run build` verdes en cada
-> uno. No se ejecuta nada hasta la aprobación explícita del usuario.
+> Estado: **ejecutado (B0–B7)**. Última verificación: `pint --test` limpio,
+> `php artisan test` verde, `npm run build` OK y `migrate:fresh --seed`
+> reproducible en PostgreSQL. Los 18 hallazgos de la auditoría ponytail quedaron
+> cubiertos. Este documento es el plan normativo de la iteración de correcciones
+> derivada de la auditoría ponytail; se ejecutó por bloques con un commit
+> atómico por bloque.
 
 ## 1. Objetivo
 
