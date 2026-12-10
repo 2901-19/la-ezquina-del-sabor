@@ -1,22 +1,15 @@
 @extends('layouts.app')
 @section('title', 'Tarjetas de regalo')
+@section('page_title', 'Tarjetas de regalo')
+@section('page_actions')
+<a href="{{ route('clientes.index') }}" class="btn-cancel"><i class="bi bi-arrow-left"></i> Clientes</a>
+@can('permiso', 'emitir_tarjetas')
+    <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalTarjeta">
+        <i class="bi bi-credit-card-2-front"></i> Emitir tarjeta
+    </button>
+@endcan
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Fidelización</p>
-        <h1 class="page-title">Tarjetas de regalo</h1>
-        <p class="page-sub">Emite tarjetas canjeando puntos y consulta saldos</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('clientes.index') }}" class="btn-cancel"><i class="bi bi-arrow-left"></i> Clientes</a>
-        @can('permiso', 'emitir_tarjetas')
-            <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalTarjeta">
-                <i class="bi bi-credit-card-2-front"></i> Emitir tarjeta
-            </button>
-        @endcan
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="codigoConsulta" class="input-brand" placeholder="Consultar código (TRG-…)" aria-label="Código de tarjeta">

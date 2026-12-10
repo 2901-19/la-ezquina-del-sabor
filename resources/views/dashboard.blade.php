@@ -1,17 +1,12 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
+@section('page_title', 'Resumen de la jornada')
+@section('page_actions')
+<a href="{{ route('comandas.index') }}" class="btn-primary-brand">
+    <i class="bi bi-plus-lg"></i> Nueva comanda
+</a>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Panel del día</p>
-        <h1 class="page-title">Resumen de la jornada</h1>
-        <p class="page-sub">Estado actual del negocio y comandas activas en tiempo real.</p>
-    </div>
-    <a href="{{ route('comandas.index') }}" class="btn-primary-brand">
-        <i class="bi bi-plus-lg"></i> Nueva comanda
-    </a>
-</div>
-
 {{-- KPIs --}}
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-lg">

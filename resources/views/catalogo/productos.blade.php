@@ -1,18 +1,11 @@
 @extends('layouts.app')
 @section('title', 'Productos - Catálogo')
+@section('page_title', 'Catálogo de productos')
+@section('page_actions')
+<a href="{{ route('catalogo.combos.index') }}" class="btn-ghost-brand"><i class="bi bi-collection"></i> Combos</a>
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalProducto"><i class="bi bi-plus-lg"></i> Nuevo producto</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Módulo catálogo · Lista de productos</p>
-        <h1 class="page-title">Catálogo de productos</h1>
-        <p class="page-sub">Menú completo: precios en USD y Bs, estado y receta vinculada.</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('catalogo.combos.index') }}" class="btn-ghost-brand"><i class="bi bi-collection"></i> Combos</a>
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalProducto"><i class="bi bi-plus-lg"></i> Nuevo producto</button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar producto…" class="input-brand" aria-label="Buscar producto" />

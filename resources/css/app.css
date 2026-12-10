@@ -205,6 +205,10 @@ a { color: inherit; text-decoration: none; }
 .topbar-date { font-size: 13.5px; color: var(--fg-2); }
 .topbar-date strong { color: var(--fg); font-weight: 600; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
+.topbar-titles { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; padding: 0 10px; }
+.topbar-title { font-size: 16px; font-weight: 700; color: var(--fg); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.module-tabs { display: flex; align-items: flex-end; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--surface); min-height: 44px; }
+.module-tabs .nav { margin-bottom: 0; }
 
 .tasa-chip {
   display: inline-flex; align-items: center; gap: 7px;

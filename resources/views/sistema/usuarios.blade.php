@@ -1,24 +1,17 @@
 @extends('layouts.app')
 @section('title', 'Usuarios')
+@section('page_title', 'Usuarios y Permisos')
+@section('page_actions')
+@can('permiso', 'gestionar_permisos')
+<a href="{{ route('sistema.permisos.index') }}" class="btn-ghost-brand">
+    <i class="bi bi-shield-lock"></i> Permisos por rol
+</a>
+@endcan
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalUsuario">
+    <i class="bi bi-person-plus"></i> Nuevo usuario
+</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Usuarios y Permisos</h1>
-        <p class="page-sub">Gestiona los usuarios del sistema</p>
-    </div>
-    <div class="head-actions">
-        @can('permiso', 'gestionar_permisos')
-        <a href="{{ route('sistema.permisos.index') }}" class="btn-ghost-brand">
-            <i class="bi bi-shield-lock"></i> Permisos por rol
-        </a>
-        @endcan
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalUsuario">
-            <i class="bi bi-person-plus"></i> Nuevo usuario
-        </button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar usuario…" class="input-brand" aria-label="Buscar usuario" />

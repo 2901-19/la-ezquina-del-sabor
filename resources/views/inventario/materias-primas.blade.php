@@ -1,19 +1,12 @@
 @extends('layouts.app')
 @section('title', 'Inventario')
+@section('page_title', 'Inventario')
+@section('page_actions')
+<button class="btn-ghost-brand" data-bs-toggle="modal" data-bs-target="#modalMerma"><i class="bi bi-trash3"></i> Registrar merma</button>
+<button class="btn-ghost-brand" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-cart-plus"></i> Registrar compra</button>
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalMateriaPrima"><i class="bi bi-plus-lg"></i> Nueva materia prima</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Inventario</p>
-        <h1 class="page-title">Inventario</h1>
-        <p class="page-sub">Stock de ingredientes, compras y mermas</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn-ghost-brand" data-bs-toggle="modal" data-bs-target="#modalMerma"><i class="bi bi-trash3"></i> Registrar merma</button>
-        <button class="btn-ghost-brand" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-cart-plus"></i> Registrar compra</button>
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalMateriaPrima"><i class="bi bi-plus-lg"></i> Nueva materia prima</button>
-    </div>
-</div>
-
 @if($criticas > 0 || $bajas > 0)
 <div class="confirm-box" style="margin-bottom:12px;">
     <i class="bi bi-exclamation-triangle" style="color:var(--danger);"></i>

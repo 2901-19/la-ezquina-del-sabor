@@ -1,19 +1,12 @@
 @extends('layouts.app')
 @section('title', 'Permisos por rol')
+@section('page_title', 'Permisos por rol')
+@section('page_actions')
+<a href="{{ route('sistema.usuarios.index') }}" class="btn-ghost-brand">
+    <i class="bi bi-people-fill"></i> Usuarios
+</a>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Permisos por rol</h1>
-        <p class="page-sub">Habilita o deshabilita cada acción para cada perfil de usuario</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('sistema.usuarios.index') }}" class="btn-ghost-brand">
-            <i class="bi bi-people-fill"></i> Usuarios
-        </a>
-    </div>
-</div>
-
 <ul class="nav nav-tabs permisos-tabs" role="tablist">
     @foreach ($roles as $rol)
         <li class="nav-item" role="presentation">

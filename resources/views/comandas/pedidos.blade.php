@@ -1,20 +1,15 @@
 @extends('layouts.app')
 @section('title', request()->query('estado') === 'cerrada' ? 'Historial de comandas' : 'Pedidos')
+@section('page_title', request()->query('estado') === 'cerrada' ? 'Historial' : 'Pedidos')
+@section('page_tabs')
+    @include('comandas._tabs', ['tab' => request()->query('estado') === 'cerrada' ? 'historial' : 'pedidos'])
+@endsection
+
+@section('page_actions')
+<a href="{{ route('cocina.index') }}" class="btn-ghost-brand"><i class="bi bi-chef-hat"></i> Cocina</a>
+<a href="{{ route('comandas.index') }}" class="btn-primary-brand"><i class="bi bi-plus-lg"></i> Nueva comanda</a>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Operación</p>
-        <h1 class="page-title">{{ request()->query('estado') === 'cerrada' ? 'Historial' : 'Pedidos' }}</h1>
-        <p class="page-sub">Comandas registradas en el sistema</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('cocina.index') }}" class="btn-ghost-brand"><i class="bi bi-chef-hat"></i> Cocina</a>
-        <a href="{{ route('comandas.index') }}" class="btn-primary-brand"><i class="bi bi-plus-lg"></i> Nueva comanda</a>
-    </div>
-</div>
-
-@include('comandas._tabs', ['tab' => request()->query('estado') === 'cerrada' ? 'historial' : 'pedidos'])
-
 <div class="filter-card" style="margin-top:16px;">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar por cliente…" class="input-brand" aria-label="Buscar comanda" />

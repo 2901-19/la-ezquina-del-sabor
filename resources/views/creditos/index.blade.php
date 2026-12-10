@@ -1,14 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Créditos')
+@section('page_title', 'Créditos')
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Financiero</div>
-        <h1 class="page-title">Créditos</h1>
-        <p class="page-sub">Seguimiento de fiados y abonos de clientes</p>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="filter-selects">
         <div class="search-box">

@@ -9,6 +9,9 @@
     <a href="{{ route('comandas.pedidos') }}" class="nav-link {{ $tabActiva === 'pedidos' ? 'active' : '' }}">
         <i class="bi bi-journal-text"></i> Pedidos
     </a>
+    <a href="{{ route('cocina.index') }}" class="nav-link {{ $tabActiva === 'cocina' ? 'active' : '' }}">
+        <i class="bi bi-chef-hat"></i> Cocina
+    </a>
     <a href="{{ route('comandas.pedidos', ['estado' => 'cerrada']) }}" class="nav-link {{ $tabActiva === 'historial' ? 'active' : '' }}">
         <i class="bi bi-receipt"></i> Historial
     </a>

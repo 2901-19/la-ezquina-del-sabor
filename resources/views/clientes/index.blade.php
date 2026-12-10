@@ -1,17 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Clientes')
+@section('page_title', 'Clientes')
+@section('page_actions')
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalCliente"><i class="bi bi-person-plus"></i> Nuevo cliente</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Gestión</p>
-        <h1 class="page-title">Clientes</h1>
-        <p class="page-sub">Gestiona los clientes del sistema</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalCliente"><i class="bi bi-person-plus"></i> Nuevo cliente</button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar por nombre o teléfono…" class="input-brand" aria-label="Buscar cliente" />

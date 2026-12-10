@@ -1,19 +1,14 @@
 @extends('layouts.app')
 @section('title', 'Nueva comanda')
+@section('page_title', 'Nueva comanda')
+@section('page_actions')
+<a href="{{ route('comandas.pedidos') }}" class="btn-ghost-brand"><i class="bi bi-journal-text"></i> Pedidos</a>
+@endsection
+@section('page_tabs')
+    @include('comandas._tabs', ['tab' => 'nuevo'])
+@endsection
+
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Operación</p>
-        <h1 class="page-title">Nueva comanda</h1>
-        <p class="page-sub">Toma el pedido y envíalo a cocina</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('comandas.pedidos') }}" class="btn-ghost-brand"><i class="bi bi-journal-text"></i> Pedidos</a>
-    </div>
-</div>
-
-@include('comandas._tabs', ['tab' => 'nuevo'])
-
 @if (! $jornadaAbierta)
     <div class="alerta-receta" style="margin-top:16px;">
         <i class="bi bi-exclamation-triangle"></i>

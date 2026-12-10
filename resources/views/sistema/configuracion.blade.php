@@ -1,13 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Configuración')
+@section('page_title', 'Configuración General')
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Configuración General</h1>
-    </div>
-</div>
-
 <form id="formConfig" class="ajax-form" method="POST" action="{{ route('sistema.configuracion.update') }}" style="max-width:700px;">
     @csrf
 

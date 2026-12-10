@@ -1,14 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Cierre de Jornada')
+@section('page_title', 'Cierre de Jornada')
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Cierre de Jornada</h1>
-        <p class="page-sub">Resumen y cuadre de caja del día</p>
-    </div>
-</div>
-
 @if($jornadaAbierta)
     <div class="row g-3 mb-3">
         <div class="col-md-3">

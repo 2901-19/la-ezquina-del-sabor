@@ -1,14 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Auditoría')
+@section('page_title', 'Auditoría')
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Sistema</p>
-        <h1 class="page-title">Auditoría</h1>
-        <p class="page-sub">Trazabilidad de las acciones sensibles del sistema</p>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="filter-selects">
         <input type="date" id="audDesde" class="input-brand" aria-label="Desde">

@@ -220,7 +220,8 @@ class FidelizacionTest extends TestCase
         $this->actingAs($this->user)
             ->get('/tarjetas')
             ->assertStatus(200)
-            ->assertSee('Tarjetas de regalo');
+            ->assertSee('Tarjetas de regalo')
+            ->assertSee('topbar-title');
     }
 
     public function test_tarjetas_requieren_permiso(): void

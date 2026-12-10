@@ -1,18 +1,15 @@
 @extends('layouts.app')
 @section('title', 'Cocina')
-@section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Operación</p>
-        <h1 class="page-title">Cocina</h1>
-        <p class="page-sub">Comandas en preparación, entrega y pendientes de cobro</p>
-    </div>
-    <div class="head-actions">
-        <span class="help-text" id="ultimaActualizacion">Actualizando…</span>
-        <a href="{{ route('comandas.pedidos') }}" class="btn-ghost-brand"><i class="bi bi-journal-text"></i> Pedidos</a>
-    </div>
-</div>
+@section('page_title', 'Cocina')
+@section('page_tabs')
+    @include('comandas._tabs', ['tab' => 'cocina'])
+@endsection
 
+@section('page_actions')
+<span class="help-text" id="ultimaActualizacion">Actualizando…</span>
+<a href="{{ route('comandas.pedidos') }}" class="btn-ghost-brand"><i class="bi bi-journal-text"></i> Pedidos</a>
+@endsection
+@section('content')
 <div class="kanban" id="kanban">
     <section class="kanban-col" data-estado="montar">
         <header class="kanban-col-head kanban-montar">

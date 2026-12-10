@@ -1,17 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Categorías - Catálogo')
+@section('page_title', 'Categorías')
+@section('page_actions')
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalCategoria"><i class="bi bi-plus-lg"></i> Nueva categoría</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Catálogo</p>
-        <h1 class="page-title">Categorías</h1>
-        <p class="page-sub">Gestiona las categorías de productos</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalCategoria"><i class="bi bi-plus-lg"></i> Nueva categoría</button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar categoría…" class="input-brand" aria-label="Buscar categoría" />

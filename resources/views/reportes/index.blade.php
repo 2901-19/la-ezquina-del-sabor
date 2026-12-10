@@ -1,14 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Reportes')
+@section('page_title', 'Reportes')
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Reportes</h1>
-        <p class="page-sub">Ventas, productos, mermas, créditos e inventario</p>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="filter-selects">
         <input type="date" id="repDesde" class="input-brand" aria-label="Desde">
