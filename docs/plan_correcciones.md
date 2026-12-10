@@ -1,6 +1,6 @@
 # Plan de correcciones — La Esquina del Sabor
 
-> Estado: **aprobado para iterar → redactado**. Este documento es el plan
+> Estado: **ejecutado (B0–B7)**. Última verificación: suite completa verde, `migrate:fresh --seed` reproducible. Este documento es el plan
 > normativo de la iteración de correcciones. Se ejecuta vía `/goal` por bloques,
 > un commit atómico por bloque, con `pint` + `php artisan test` + `npm run build`
 > verdes en cada uno.
@@ -129,7 +129,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
 
 ## 6. Bloques de trabajo (orden de ejecución)
 
-### B0 — Fixes rápidos (bajo riesgo, alto impacto)
+### B0 — ✅ Fixes rápidos (bajo riesgo, alto impacto)
 
 - `window.bootstrap = bootstrap` en `resources/js/app.js` (arregla ficha de
   cliente, créditos, tarjetas).
@@ -155,7 +155,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
   fechas/monedas/enums en tablas y modales (sin valores crudos).
 - Tests de regresión para cada fix.
 
-### B1 — Layout global
+### B1 — ✅ Layout global
 
 - Secciones en `layouts/app.blade.php`: `@section('page_title')`,
   `@section('page_actions')`, `@section('page_tabs')`.
@@ -165,7 +165,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
   y `_tabs` duplicados.
 - Verificación visual móvil/escritorio.
 
-### B2 — Comandas
+### B2 — ✅ Comandas
 
 - Crear: modal de confirmación (resumen + cliente + total) y, tras crear,
   botones "Solo enviar a cocina" / "Cobrar ahora" (abre modal de cobro con
@@ -178,14 +178,14 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
 - Historial: orden descendente, filtro por `anulada`, mostrar jornada/fecha.
 - Tickets: comanda cocina primario, venta secundario (mantener ambos).
 
-### B3 — Fuera categorías
+### B3 — ✅ Fuera categorías
 
 - Migración drop categorías.
 - Eliminar `Categoria` (modelo/controlador/rutas/requests/seeder/tests).
 - Quitar `categoria_id` de productos y combos (requests, vistas, seeders, POS).
 - POS: solo búsqueda + paginación.
 
-### B4 — Borrado lógico + papelera
+### B4 — ✅ Borrado lógico + papelera
 
 - Migraciones `deleted_at`.
 - `SoftDeletes` en los 6 modelos + scope `solo activos` en listados y POS.
@@ -193,7 +193,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
 - Vista **Papelera** con pestañas: listar, restaurar, purgar; permisos nuevos.
 - Tests de bloqueo, restauración y purga.
 
-### B5 — Compras por lote/paquete
+### B5 — ✅ Compras por lote/paquete
 
 - Migración equivalencia + campos de compra.
 - `CompraController`/`CompraService`: cálculo de unidades y costo unitario según
@@ -203,7 +203,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
   tablas y modales.
 - Tests de cálculo (unidad y paquete), redondeo y equivalencia.
 
-### B6 — Descuento de combos
+### B6 — ✅ Descuento de combos
 
 - Migración de columnas + drop `combo_detalles.porcentaje_descuento`.
 - `ComboService`: descuento %/monto sobre el precio del combo; validación monto
@@ -211,7 +211,7 @@ créditos) y aplicar las decisiones de diseño acordadas, sin regresiones.
 - UI de combos: selector tipo (porcentaje/monto) + valor; precio resultante.
 - Tests de porcentaje, monto, monto > precio (rechazo) y recálculo por componente.
 
-### B7 — Cierre
+### B7 — ✅ Cierre
 
 - `pint --test`, `php artisan test` (suite completa), `npm run build`.
 - `migrate:fresh --seed` reproducible en PostgreSQL.

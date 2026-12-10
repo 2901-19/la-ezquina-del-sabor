@@ -102,6 +102,21 @@ automatizados de `tests/`. Todos los casos corren con PostgreSQL.
 | Auditoría | `Feature/Sistema/AuditoriaTest` |
 | Respaldos | `Feature/Sistema/BackupTest` |
 
+## Correcciones de interfaz y operación (plan_correcciones)
+
+| Tema | Caso automatizado |
+| --- | --- |
+| Editar comanda (agregar siempre; quitar/editar solo no entregado; cliente fijo; total ≥ pagado) | `Feature/Comandas/ComandaEdicionAnulacionTest` |
+| Anular comanda (sin pagos ni entregas; devuelve stock; número no reutilizable) | `Feature/Comandas/ComandaEdicionAnulacionTest` |
+| Confirmación y "cobrar ahora" al crear | `Feature/FlujoOperativoTest` (flujo) |
+| Categorías fuera del sistema | Suite completa (sin `categorias`) + seed reproducible |
+| Borrado lógico + papelera + bloqueos | `Feature/Sistema/PapeleraTest` |
+| Restaurar / purgar desde papelera | `Feature/Sistema/PapeleraTest` |
+| Compras por paquete (equivalencia, cálculo, validaciones) | `Feature/Inventario/CompraLoteTest` |
+| Equivalencia editable en materia prima y columna paquetes | `Feature/Inventario/CompraLoteTest` |
+| Descuento de combo por porcentaje o monto fijo | `Feature/Catalogo/ComboCrudTest` |
+| Permisos nuevos (`anular_comanda`, papelera) | `Feature/Sistema/PapeleraTest`, `Feature/Comandas/ComandaEdicionAnulacionTest` |
+
 ## Flujo de punta a punta
 
 `Feature/FlujoOperativoTest::test_flujo_operativo_de_punta_a_punta` recorre:

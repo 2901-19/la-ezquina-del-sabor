@@ -150,6 +150,31 @@ psql -U la_esquina -d la_ezquina_del_sabor -f storage/app/backups/backup-AAAAMMD
 6. **Reportes**: ventas, productos, mermas, créditos e inventario con
    exportación a Excel/PDF.
 
+### Anulaciones y papelera
+
+- Una comanda se puede **anular** solo si no tiene cobros ni productos
+  entregados; el número queda reservado (no se reutiliza) y la comanda solo se
+  ve en el Historial.
+- Los registros con borrado lógico (productos, recetas, clientes, materias
+  primas, compras y mermas) se pueden **restaurar** o **purgar** desde
+  **Sistema → Papelera**.
+- El sistema **bloquea** el borrado cuando hay dependencias: receta vinculada a
+  un producto, materia prima dentro de una receta o cliente con crédito
+  pendiente.
+
+### Compras por paquete
+
+- En la materia prima se configura **unidades por paquete** (ej. 1 caja = 12 ud).
+- Al registrar una compra se elige **por unidad** o **por paquete**; en el
+  segundo caso se indica la cantidad de paquetes y el precio del paquete, y el
+  sistema calcula unidades y costo unitario.
+
+### Combos
+
+- El descuento se define **a nivel de combo**, por **porcentaje** o **monto
+  fijo** (nunca mayor al precio del combo) y se aplica sobre la suma de los
+  componentes.
+
 ## 7. Lista de verificación (UAT) antes de operar
 
 - [ ] Login con cada rol (admin, recepcionista, cocinero) y permisos correctos.
