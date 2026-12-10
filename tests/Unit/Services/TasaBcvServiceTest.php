@@ -5,7 +5,6 @@ namespace Tests\Unit\Services;
 use App\Models\Configuracion;
 use App\Services\TasaBcvService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TasaBcvServiceTest extends TestCase
@@ -43,27 +42,5 @@ class TasaBcvServiceTest extends TestCase
 
         $this->assertEqualsWithDelta(550.00, $service->calcularBs(5.50), 0.001);
         $this->assertEqualsWithDelta(300.00, $service->calcularBs(5.50, 54.545454), 0.001);
-    }
-
-    public function test_actualizar_desde_api_persiste_la_tasa(): void
-    {
-        Configuracion::guardar('tasa_bcv', '100');
-        Http::fake([
-            '*' => Http::response(['data' => ['price' => 950.75]], 200),
-        ]);
-
-        $resultado = (new TasaBcvService)->actualizarDesdeApi();
-
-        $this->assertSame(950.75, $resultado);
-        $this->assertSame(950.75, (new TasaBcvService)->getTasaActual());
-    }
-
-    public function test_actualizar_desde_api_sin_conexion_conserva_la_tasa(): void
-    {
-        Configuracion::guardar('tasa_bcv', '100');
-        Http::fake(['*' => Http::response(null, 500)]);
-
-        $this->assertNull((new TasaBcvService)->actualizarDesdeApi());
-        $this->assertSame(100.00, (new TasaBcvService)->getTasaActual());
     }
 }

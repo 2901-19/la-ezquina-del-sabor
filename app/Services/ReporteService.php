@@ -11,24 +11,6 @@ use Illuminate\Support\Carbon;
 
 class ReporteService
 {
-    public function obtenerResumenJornada(int $jornadaId): array
-    {
-        $jornada = Comanda::where('jornada_id', $jornadaId)->firstOrFail();
-
-        return [
-            'total_ventas' => Comanda::where('jornada_id', $jornadaId)
-                ->where('estado_comanda', 'cerrada')
-                ->sum('total_usd'),
-            'total_comandas' => Comanda::where('jornada_id', $jornadaId)->count(),
-            'total_pagado' => Comanda::where('jornada_id', $jornadaId)
-                ->where('estado_comanda', 'cerrada')
-                ->sum('total_usd'),
-            'promedio_pedido' => Comanda::where('jornada_id', $jornadaId)
-                ->where('estado_comanda', 'cerrada')
-                ->avg('total_usd') ?? 0,
-        ];
-    }
-
     /**
      * Mermas agrupadas por día y por materia prima para un período.
      *

@@ -3,27 +3,24 @@
 namespace App\Http\Controllers\Sistema;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\GenerarRespaldo;
 
 class BackupController extends Controller
 {
     public function descargar()
     {
-        $codigo = Artisan::call('backup:crear');
-
-        if ($codigo !== 0) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No se pudo generar el respaldo. Revisa los logs del servidor.',
-            ], 500);
-        }
+        // El dump corre en cola: la petición no se queda esperando a pg_dump.
+        GenerarRespaldo::dispatch();
 
         $archivos = glob(storage_path('app/backups/*.sql')) ?: [];
         sort($archivos);
         $ultimo = end($archivos);
 
         if (! $ultimo) {
-            return response()->json(['success' => false, 'message' => 'No se encontró el respaldo generado.'], 500);
+            return response()->json([
+                'success' => true,
+                'message' => 'El respaldo se está generando. Vuelve a intentarlo en unos segundos.',
+            ], 202);
         }
 
         return response()->download($ultimo, basename($ultimo), ['Content-Type' => 'application/sql']);

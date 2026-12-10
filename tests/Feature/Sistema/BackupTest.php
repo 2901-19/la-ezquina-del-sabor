@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Sistema;
 
+use App\Jobs\GenerarRespaldo;
 use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class BackupTest extends TestCase
@@ -102,5 +104,21 @@ class BackupTest extends TestCase
         $this->assertStringContainsString('.sql', (string) $response->headers->get('content-disposition'));
 
         $this->limpiarRespaldos();
+    }
+
+    public function test_no_se_generan_dos_respaldos_si_ya_hay_uno_en_curso(): void
+    {
+        $this->limpiarRespaldos();
+
+        $lock = Cache::lock('respaldo:generar', 600);
+        $this->assertTrue($lock->get());
+
+        try {
+            GenerarRespaldo::dispatchSync();
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertEmpty(glob(storage_path('app/backups/*.sql')) ?: []);
     }
 }

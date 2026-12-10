@@ -20,13 +20,16 @@ class ClienteController extends Controller
 
     public function data(Request $request)
     {
-        return datatables()->eloquent(Cliente::query())
-            ->addColumn('compras', function ($cliente) {
-                return $cliente->comandas()->count();
-            })
-            ->addColumn('saldo', function ($cliente) {
-                return $cliente->creditos()->where('estado', 'pendiente')->sum('saldo_pendiente_usd');
-            })
+        $consulta = Cliente::query()
+            ->withCount('comandas')
+            ->withSum(
+                ['creditos as saldo_pendiente' => fn ($query) => $query->where('estado', 'pendiente')],
+                'saldo_pendiente_usd'
+            );
+
+        return datatables()->eloquent($consulta)
+            ->addColumn('compras', fn ($cliente) => (int) $cliente->comandas_count)
+            ->addColumn('saldo', fn ($cliente) => (float) ($cliente->saldo_pendiente ?? 0))
             ->addColumn('acciones', function ($cliente) {
                 return '
                     <div class="row-actions">
