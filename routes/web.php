@@ -194,6 +194,10 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:ver_reportes')->group(function () {
         Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
         Route::get('/reportes/mermas', [ReporteController::class, 'mermas'])->name('reportes.mermas');
+        Route::get('/reportes/ventas', [ReporteController::class, 'ventas'])->name('reportes.ventas');
+        Route::get('/reportes/productos', [ReporteController::class, 'productos'])->name('reportes.productos');
+        Route::get('/reportes/creditos', [ReporteController::class, 'creditos'])->name('reportes.creditos');
+        Route::get('/reportes/inventario', [ReporteController::class, 'inventario'])->name('reportes.inventario');
     });
 
     Route::middleware('permiso:exportar_reportes')->group(function () {
