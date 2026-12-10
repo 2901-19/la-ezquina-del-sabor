@@ -9,11 +9,11 @@
     </div>
     <div class="head-actions">
         <a href="{{ route('clientes.index') }}" class="btn-cancel"><i class="bi bi-arrow-left"></i> Clientes</a>
-        @if (auth()->user()->tienePermiso('emitir_tarjetas'))
+        @can('permiso', 'emitir_tarjetas')
             <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalTarjeta">
                 <i class="bi bi-credit-card-2-front"></i> Emitir tarjeta
             </button>
-        @endif
+        @endcan
     </div>
 </div>
 

@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('fichaCredito').textContent = fmt(data.saldo_credito);
 
                 document.getElementById('fichaComprasBody').innerHTML = (data.comandas || []).map(c =>
-                    `<tr><td>${c.numero_correlativo}</td><td>${(c.fecha_creacion || '').substring(0, 10)}</td><td>${fmt(c.total_usd)}</td><td>${c.estado_comanda}</td></tr>`
+                    `<tr><td>${c.numero_correlativo_diario}</td><td>${(c.fecha_creacion || '').substring(0, 10)}</td><td>${fmt(c.total_usd)}</td><td>${c.estado_comanda}</td></tr>`
                 ).join('') || '<tr><td colspan="4" class="text-muted">Sin compras.</td></tr>';
 
                 document.getElementById('fichaPuntosBody').innerHTML = (data.historial || []).map(h =>

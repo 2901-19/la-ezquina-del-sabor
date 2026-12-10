@@ -48,6 +48,7 @@ class ComandaController extends Controller
     public function data(Request $request)
     {
         $comandas = Comanda::with('cliente')
+            ->orderByDesc('fecha_creacion')
             ->select('id', 'numero_correlativo_diario', 'cliente_id', 'nombre_cliente_temporal', 'estado_comanda', 'total_usd', 'total_ve', 'fecha_creacion');
 
         if ($request->filled('estado')) {

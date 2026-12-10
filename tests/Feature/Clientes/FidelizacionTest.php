@@ -215,6 +215,14 @@ class FidelizacionTest extends TestCase
         ]);
     }
 
+    public function test_la_vista_de_tarjetas_abre_sin_error(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/tarjetas')
+            ->assertStatus(200)
+            ->assertSee('Tarjetas de regalo');
+    }
+
     public function test_tarjetas_requieren_permiso(): void
     {
         $role = Role::create(['nombre' => 'Sin permisos', 'descripcion' => 'Nada']);

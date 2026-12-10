@@ -14,35 +14,36 @@
 
 {{-- KPIs --}}
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
         <div class="card-kpi accent">
             <div class="kpi-label"><i class="bi bi-bank"></i> Ventas del día</div>
             <div class="kpi-value">${{ number_format($ventasHoy, 2, ',', '.') }} <span class="unit">USD</span></div>
             <div class="kpi-meta"><span class="kpi-bs">Bs {{ number_format($ventasHoy * (float)$tasaBcv, 2, ',', '.') }}</span></div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
         <div class="card-kpi">
             <div class="kpi-label"><i class="bi bi-receipt"></i> Comandas activas</div>
             <div class="kpi-value">{{ $comandasActivas->count() }}</div>
             <div class="kpi-meta">{{ $pedidosHoy }} pedidos hoy</div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
         <div class="card-kpi">
             <div class="kpi-label"><i class="bi bi-people"></i> Clientes atendidos</div>
             <div class="kpi-value">{{ $totalClientes }}</div>
             <div class="kpi-meta">Registrados</div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
         <div class="card-kpi">
             <div class="kpi-label"><i class="bi bi-currency-dollar"></i> Tasa BCV</div>
             <div class="kpi-value" style="font-family:var(--font-mono);">{{ number_format((float)$tasaBcv, 2, ',', '.') }}</div>
             <div class="kpi-meta">Bs/USD</div>
         </div>
-
-        <a href="{{ route('inventario.materias-primas.index') }}" class="card-kpi" style="text-decoration:none;">
+    </div>
+    <div class="col-sm-6 col-lg">
+        <a href="{{ route('inventario.materias-primas.index') }}" class="card-kpi" style="text-decoration:none;display:block;height:100%;">
             <div class="kpi-label"><i class="bi bi-exclamation-triangle"></i> Alertas de stock</div>
             <div class="kpi-value">
                 {{ $alertasStock['criticos'] + $alertasStock['bajos'] }}
@@ -92,7 +93,7 @@
                         <div class="usd">${{ number_format($comanda->total_usd, 2, ',', '.') }}</div>
                         <div class="bs">Bs {{ number_format($comanda->total_usd * (float)$tasaBcv, 2, ',', '.') }}</div>
                     </div>
-                    <a href="{{ route('comandas.index') }}" class="btn-row-open" aria-label="Abrir comanda {{ $comanda->numero_correlativo_diario }}"><i class="bi bi-chevron-right"></i></a>
+                    <a href="{{ route('comandas.pedidos', ['comanda' => $comanda->id]) }}" class="btn-row-open" aria-label="Abrir comanda {{ $comanda->numero_correlativo_diario }}"><i class="bi bi-chevron-right"></i></a>
                 </div>
             @empty
                 <div style="padding:32px 20px; text-align:center; color:var(--muted);">
@@ -104,21 +105,6 @@
 
     {{-- Lateral --}}
     <div class="col-12 col-xl-4">
-        {{-- Tasa BCV --}}
-        <div class="panel-tasa mb-4">
-            <div class="panel-tasa-label">Tasa BCV del día</div>
-            <div class="panel-tasa-value">Bs {{ number_format((float)$tasaBcv, 2, ',', '.') }} <span>/ 1 USD</span></div>
-            <div class="panel-tasa-update">
-                <a href="{{ route('sistema.configuracion') }}" class="btn btn-ghost-brand btn-ghost-on-dark"><i class="bi bi-arrow-clockwise"></i> Actualizar tasa</a>
-            </div>
-        </div>
-
-        {{-- Estado de jornada --}}
-        <div class="card-kpi mb-4">
-            <div class="kpi-label"><i class="bi bi-calendar-check"></i> Estado de jornada</div>
-            <div class="kpi-meta" style="font-size:14px;color:var(--fg-2);margin-top:12px;">Jornada abierta. {{ $pedidosHoy }} pedidos registrados.</div>
-        </div>
-
         {{-- Acceso rápido --}}
         <div class="card-kpi">
             <div class="kpi-label"><i class="bi bi-lightning-charge"></i> Acceso rápido</div>

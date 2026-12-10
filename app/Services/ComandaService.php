@@ -201,7 +201,7 @@ class ComandaService
                         $cliente,
                         (float) $comanda->total_usd,
                         $comanda,
-                        'Compra #'.$comanda->numero_correlativo
+                        'Compra #'.$comanda->numero_correlativo_diario
                     );
                 }
             }

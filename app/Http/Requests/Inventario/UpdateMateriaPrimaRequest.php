@@ -15,7 +15,7 @@ class UpdateMateriaPrimaRequest extends FormRequest
     {
         return [
             'nombre' => 'required|string|max:255|unique:materias_primas,nombre,'.$this->route('materias_prima')?->id,
-            'unidad_medida' => 'required|string|max:50',
+            'unidad_medida' => 'required|in:ud,kg,g,lb,lt,ml',
             'stock_actual' => 'required|numeric|min:0',
             'stock_minimo' => 'required|numeric|min:0',
             'costo_unitario_usd' => 'required|numeric|min:0',

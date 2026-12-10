@@ -9,7 +9,7 @@ class Compra extends Model
 {
     protected $table = 'compras';
 
-    protected $fillable = ['fecha_compra', 'total', 'referencia'];
+    protected $fillable = ['fecha_compra', 'total', 'nota'];
 
     protected $casts = ['fecha_compra' => 'date'];
 

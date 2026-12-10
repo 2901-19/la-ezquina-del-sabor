@@ -33,7 +33,7 @@ class CreditoController extends Controller
 
         return datatables()->eloquent($query->orderByDesc('id'))
             ->addColumn('cliente_nombre', fn (Credito $c) => $c->cliente?->nombre ?? '—')
-            ->addColumn('comanda_numero', fn (Credito $c) => $c->comanda?->numero_correlativo ?? '—')
+            ->addColumn('comanda_numero', fn (Credito $c) => $c->comanda?->numero_correlativo_diario ?? '—')
             ->addColumn('dias', fn (Credito $c) => $c->estado === 'pagado'
                 ? 0
                 : (int) $c->fecha_emision->diffInDays(now()))

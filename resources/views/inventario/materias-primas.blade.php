@@ -163,11 +163,12 @@
                     <div class="field">
                         <label class="label">Unidad de medida <span class="req">*</span></label>
                         <select name="unidad_medida" class="select-brand" required>
-                            <option value="unidad">unidad</option>
-                            <option value="g">g</option>
-                            <option value="ml">ml</option>
-                            <option value="kg">kg</option>
-                            <option value="lb">lb</option>
+                            <option value="ud">unidad (ud)</option>
+                            <option value="kg">kilogramo (kg)</option>
+                            <option value="g">gramo (g)</option>
+                            <option value="lb">libra (lb)</option>
+                            <option value="lt">litro (lt)</option>
+                            <option value="ml">mililitro (ml)</option>
                         </select>
                     </div>
                     <div class="field-2col">
@@ -252,8 +253,8 @@
                         <input type="date" name="fecha_compra" class="input-brand" value="{{ date('Y-m-d') }}">
                     </div>
                     <div class="field">
-                        <label class="label">Notas</label>
-                        <textarea name="notas" class="textarea-brand" rows="2" maxlength="500" placeholder="Proveedor, lote, etc."></textarea>
+                        <label class="label">Nota</label>
+                        <textarea name="nota" class="textarea-brand" rows="2" maxlength="500" placeholder="Proveedor, lote, etc."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer modal-footer-brand">
@@ -579,7 +580,7 @@ document.addEventListener('click', function(e) {
                 return '<tr><td>'+(d.materia_prima ? d.materia_prima.nombre : d.materia_prima_id)+'</td><td class="col-num">'+Number(d.cantidad).toFixed(2)+'</td><td class="col-num">$ '+Number(d.costo_unitario).toFixed(2)+'</td><td class="col-num">$ '+Number(d.costo_total).toFixed(2)+'</td></tr>';
             }).join('');
             var html = '<div class="mb-3"><div class="text-muted" style="font-size:12px">Fecha</div><div class="fw-bold">'+(c.fecha_compra || '—')+'</div></div>';
-            if (c.referencia) html += '<div class="mb-3"><div class="text-muted" style="font-size:12px">Referencia</div><div>'+c.referencia+'</div></div>';
+            if (c.nota) html += '<div class="mb-3"><div class="text-muted" style="font-size:12px">Nota</div><div>'+c.nota+'</div></div>';
             html += '<table class="table table-sm align-middle mb-0"><thead><tr><th>Materia prima</th><th class="col-num">Cantidad</th><th class="col-num">Costo unit.</th><th class="col-num">Subtotal</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="text-center text-muted py-3">Sin detalles</td></tr>')+'</tbody></table>';
             html += '<div class="text-end fw-bold" style="font-size:16px;color:var(--accent);">Total: $ '+Number(c.total).toFixed(2)+'</div>';
             document.getElementById('verCompraTitle').textContent = 'Compra #'+c.id;

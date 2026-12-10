@@ -18,7 +18,7 @@ class StoreCompraRequest extends FormRequest
             'cantidad' => 'required|numeric|min:0.01',
             'costo_unitario_usd' => 'required|numeric|min:0',
             'fecha_compra' => 'nullable|date',
-            'notas' => 'nullable|string|max:500',
+            'nota' => 'nullable|string|max:500',
         ];
     }
 

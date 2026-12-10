@@ -57,14 +57,14 @@ class CompraCrudTest extends TestCase
             'materia_prima_id' => $mp->id,
             'cantidad' => 5,
             'costo_unitario_usd' => 2.5,
-            'notas' => 'Proveedor X',
+            'nota' => 'Proveedor X',
         ]);
 
         $response->assertStatus(200)
             ->assertJson(['success' => true]);
 
         $this->assertDatabaseHas('materias_primas', ['id' => $mp->id, 'stock_actual' => 15, 'costo_unitario_usd' => 2.5]);
-        $this->assertDatabaseHas('compras', ['total' => 12.5]);
+        $this->assertDatabaseHas('compras', ['total' => 12.5, 'nota' => 'Proveedor X']);
         $this->assertDatabaseHas('compra_detalles', ['materia_prima_id' => $mp->id, 'cantidad' => 5, 'costo_total' => 12.5]);
         $this->assertDatabaseHas('movimientos_inventario', ['materia_prima_id' => $mp->id, 'tipo_movimiento' => 'entrada', 'cantidad_movimiento' => 5]);
     }
@@ -107,7 +107,7 @@ class CompraCrudTest extends TestCase
     {
         $mp = $this->crearMateriaPrima();
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
         CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
         $response = $this->actingAs($this->user)->getJson('/inventario/compras/'.$compra->id);
@@ -132,7 +132,7 @@ class CompraCrudTest extends TestCase
     {
         $mp = $this->crearMateriaPrima();
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
         CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
         $response = $this->actingAs($this->user)->getJson('/inventario/compras/data');
@@ -146,7 +146,7 @@ class CompraCrudTest extends TestCase
     {
         $mp = $this->crearMateriaPrima();
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
         CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
         $compra->delete();

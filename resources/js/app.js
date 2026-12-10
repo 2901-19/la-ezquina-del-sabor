@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 window.jQuery = jQuery;
 window.$ = jQuery;
 window.Swal = Swal;
+window.bootstrap = bootstrap;
 
 var TASA_BCV = 0; // se toma del topbar (#tasaBcv) al cargar
 window.TASA_BCV = TASA_BCV;
@@ -141,6 +142,7 @@ function formatDate(iso) {
     return Y + '-' + M + '-' + D + ' | ' + h12 + ':' + m + ampm;
 }
 window.formatDate = formatDate;
+window.renderComanda = renderComanda;
 
 function toggleSidebar() {
     var sidebar = document.querySelector('.sidebar');
@@ -472,3 +474,27 @@ function renderComanda(c) {
     document.getElementById('verComandaTitle').textContent = 'Comanda #' + num + ' · ' + est.label;
     document.getElementById('verComandaBody').innerHTML = html;
 }
+
+// Reset central de formularios al abrir un modal desde el botón "Nuevo …".
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.ajax-form').forEach(function (form) {
+        form.setAttribute('data-store-action', form.getAttribute('action') || '');
+        var title = form.querySelector('.modal-title');
+        if (title) form.setAttribute('data-titulo-nuevo', title.textContent.trim());
+    });
+
+    document.querySelectorAll('[data-bs-toggle="modal"]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var target = document.querySelector(this.getAttribute('data-bs-target'));
+            if (!target) return;
+            var form = target.querySelector('.ajax-form');
+            if (!form) return;
+            form.reset();
+            var storeAction = form.getAttribute('data-store-action');
+            if (storeAction) form.setAttribute('action', storeAction);
+            var title = form.querySelector('.modal-title');
+            var tituloNuevo = form.getAttribute('data-titulo-nuevo');
+            if (title && tituloNuevo) title.textContent = tituloNuevo;
+        });
+    });
+});

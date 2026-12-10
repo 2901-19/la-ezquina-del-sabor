@@ -23,7 +23,7 @@ class CompraController extends Controller
             $compra = Compra::create([
                 'fecha_compra' => $validated['fecha_compra'] ?? now(),
                 'total' => $costoTotal,
-                'referencia' => $validated['notas'] ?? null,
+                'nota' => $validated['nota'] ?? null,
             ]);
 
             CompraDetalle::create([
@@ -45,7 +45,7 @@ class CompraController extends Controller
                 'costo_unitario' => $validated['costo_unitario_usd'],
                 'cantidad_movimiento' => $validated['cantidad'],
                 'tipo_movimiento' => 'entrada',
-                'nota' => $validated['notas'] ?? null,
+                'nota' => $validated['nota'] ?? null,
             ]);
 
             $estado = app(StockService::class)->estadoStock($mp->fresh());

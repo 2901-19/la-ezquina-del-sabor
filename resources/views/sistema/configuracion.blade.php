@@ -35,7 +35,7 @@
     </div>
 
     {{-- Tasa BCV --}}
-    <div class="panel" style="margin-bottom:20px;">
+    <div class="panel" id="tasa" style="margin-bottom:20px;">
         <div class="panel-head"><div class="panel-title">Tasa de cambio</div></div>
         <div class="panel-body">
             <div style="margin-bottom:16px;">

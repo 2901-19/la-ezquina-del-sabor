@@ -419,6 +419,15 @@ document.addEventListener('DOMContentLoaded', function() {
     ['#filtroEstado', '#fDesde', '#fHasta'].forEach(function (selector) {
         document.querySelector(selector).addEventListener('change', recargarTabla);
     });
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const comandaId = urlParams.get('comanda');
+    if (comandaId) {
+        fetch('/comandas/' + comandaId + '/show', { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (c) { window.renderComanda(c); window.openModal('modalVerComanda'); })
+            .catch(function () {});
+    }
 });
 </script>
 @endpush
