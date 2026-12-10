@@ -1,0 +1,176 @@
+# Runbook de despliegue — La Esquina del Sabor
+
+Guía para instalar, poner en marcha y mantener el sistema en la estación del
+negocio (red local). PostgreSQL es obligatorio: no usar SQLite.
+
+## 1. Requisitos del servidor
+
+| Componente | Versión mínima |
+| --- | --- |
+| PHP | 8.3 (extensiones `pdo_pgsql`, `mbstring`, `xml`, `gd`, `zip`) |
+| PostgreSQL | 17 |
+| Node.js | 20 (solo para compilar assets) |
+| Composer | 2.x |
+| `pg_dump` | Incluido con PostgreSQL (respaldos) |
+
+Hardware sugerido para la estación: mini PC o laptop con 8 GB de RAM, SSD y
+conexión a la impresora térmica de 80 mm por USB.
+
+## 2. Instalación
+
+```bash
+git clone <repo> la-esquina && cd la-esquina
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+```
+
+Editar `.env` con los datos reales:
+
+```dotenv
+APP_NAME="La Esquina del Sabor"
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=http://192.168.1.10:8000
+APP_TIMEZONE=America/Caracas
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=la_ezquina_del_sabor
+DB_USERNAME=la_esquina
+DB_PASSWORD=<clave-segura>
+```
+
+Crear la base y el usuario en PostgreSQL:
+
+```sql
+CREATE USER la_esquina WITH PASSWORD '<clave-segura>';
+CREATE DATABASE la_ezquina_del_sabor OWNER la_esquina;
+```
+
+Migrar, sembrar permisos/roles y compilar:
+
+```bash
+php artisan migrate --force
+php artisan db:seed --force
+npm ci
+npm run build
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+> En instalaciones nuevas usar `migrate --seed`; en actualizaciones,
+> `migrate --force` y luego los seeders de permisos si cambiaron.
+
+## 3. Puesta en marcha en la red local
+
+Opción simple (un solo equipo, sin Nginx):
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Para que sobreviva reinicios, crear un servicio systemd:
+
+```ini
+# /etc/systemd/system/la-esquina.service
+[Unit]
+Description=La Esquina del Sabor
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/la-esquina
+ExecStart=/usr/bin/php artisan serve --host=0.0.0.0 --port=8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now la-esquina
+```
+
+Los demás equipos de la LAN abren `http://192.168.1.10:8000`. Verificar que el
+firewall permita el puerto 8000 (`sudo ufw allow 8000/tcp`).
+
+## 4. Impresión térmica 80 mm
+
+1. Instalar el driver de la impresora (ESC/POS, 80 mm) y dejarla como
+   predeterminada del sistema.
+2. En el navegador de la estación, desactivar encabezados/pies de página al
+   imprimir.
+3. Probar desde **Sistema → Configuración → Probar impresión**: abre el ticket
+   de prueba en 80 mm con los datos del negocio.
+4. Comandas: botón de impresora en Pedidos/Cocina (`/comandas/{id}/ticket`).
+5. Ticket de venta: disponible al cerrar la comanda (`/comandas/{id}/ticket/venta`).
+
+## 5. Respaldos
+
+Manual: **Sistema → Configuración → Descargar respaldo** (genera un `.sql` con
+`pg_dump`). También por consola:
+
+```bash
+php artisan backup:crear
+```
+
+Los archivos quedan en `storage/app/backups/` y se conservan 30 días.
+
+Automático: programar el scheduler en el cron del servidor:
+
+```cron
+* * * * * cd /var/www/la-esquina && php artisan schedule:run >> /dev/null 2>&1
+```
+
+El scheduler ejecuta `backup:crear` todos los días a las 23:00.
+
+Restaurar un respaldo:
+
+```bash
+psql -U la_esquina -d la_ezquina_del_sabor -f storage/app/backups/backup-AAAAMMDD-HHMMSS.sql
+```
+
+## 6. Operación diaria
+
+1. **Apertura**: iniciar sesión → Abrir jornada con tasa BCV y monto inicial.
+2. **Pedidos**: tomar comanda (cliente, productos, tipo de entrega, notas) →
+   imprimir comanda de cocina.
+3. **Cocina**: kanban con polling; avanzar montar → entrega; entregar productos
+   parcialmente cuando salgan.
+4. **Cobro**: efectivo, punto, transferencia, tarjeta, tarjeta de regalo o
+   crédito (requiere cliente registrado). Se permiten abonos parciales.
+5. **Cierre**: Jornada → Cierre, revisar cobros por método, contar caja y
+   registrar el monto final (el sistema guarda la diferencia).
+6. **Reportes**: ventas, productos, mermas, créditos e inventario con
+   exportación a Excel/PDF.
+
+## 7. Lista de verificación (UAT) antes de operar
+
+- [ ] Login con cada rol (admin, recepcionista, cocinero) y permisos correctos.
+- [ ] Apertura de jornada con tasa del día.
+- [ ] Comanda con líneas comer aquí, llevar y delivery (teléfono obligatorio).
+- [ ] Impresión de comanda en la térmica (texto legible, 80 mm).
+- [ ] Kanban de cocina actualiza estados; entrega parcial funciona.
+- [ ] Cobro multi-método y cierre automático de la comanda.
+- [ ] Venta a crédito y abono posterior reflejados en Créditos.
+- [ ] Puntos acumulados e historial; emisión de tarjeta de regalo.
+- [ ] Cierre de jornada con cuadre y diferencia visible.
+- [ ] Reporte de ventas exportado a Excel y PDF.
+- [ ] Respaldo manual descargado y restaurado en una base de prueba.
+
+## 8. Problemas comunes
+
+| Síntoma | Causa probable | Solución |
+| --- | --- | --- |
+| 419 Page Expired | Sesión expirada o `APP_KEY` cambiada | Recargar; verificar `SESSION_DRIVER` y `APP_KEY` |
+| Página sin estilos | Assets sin compilar | `npm ci && npm run build` |
+| Error de conexión a BD | Credenciales o servicio caído | `systemctl status postgresql`, revisar `.env` |
+| Fechas corridas | Zona horaria | `APP_TIMEZONE=America/Caracas` + `config:clear` |
+| Impresión con encabezados | Configuración del navegador | Desactivar encabezados/pies |
+| Respaldo falla | `pg_dump` ausente o sin permisos | Instalar cliente PostgreSQL; revisar logs |

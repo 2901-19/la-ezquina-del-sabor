@@ -51,6 +51,33 @@ class BackupTest extends TestCase
         $this->limpiarRespaldos();
     }
 
+    public function test_la_poda_elimina_respaldos_de_mas_de_30_dias(): void
+    {
+        $this->limpiarRespaldos();
+
+        $directorio = storage_path('app/backups');
+        if (! is_dir($directorio)) {
+            mkdir($directorio, 0755, true);
+        }
+
+        $viejo = $directorio.'/viejo.sql';
+        file_put_contents($viejo, '-- dump viejo');
+        touch($viejo, now()->subDays(40)->getTimestamp());
+
+        Artisan::call('backup:crear');
+
+        $this->assertFileDoesNotExist($viejo);
+
+        $this->limpiarRespaldos();
+    }
+
+    public function test_el_respaldo_esta_programado_en_el_scheduler(): void
+    {
+        Artisan::call('schedule:list');
+
+        $this->assertStringContainsString('backup:crear', Artisan::output());
+    }
+
     public function test_la_descarga_requiere_permiso(): void
     {
         $role = Role::create(['nombre' => 'Sin permisos', 'descripcion' => 'Nada']);

@@ -43,8 +43,23 @@ class BackupBaseDatos extends Command
             return self::FAILURE;
         }
 
+        $this->podar($directorio);
         $this->info('Respaldo generado: '.$archivo);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Conserva los respaldos de los últimos 30 días.
+     */
+    private function podar(string $directorio): void
+    {
+        $limite = now()->subDays(30)->getTimestamp();
+
+        foreach (glob($directorio.'/*.sql') ?: [] as $archivo) {
+            if (filemtime($archivo) < $limite) {
+                @unlink($archivo);
+            }
+        }
     }
 }

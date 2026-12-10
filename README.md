@@ -95,3 +95,7 @@ test(stock): cubrir descuento por receta
 
 Antes de abrir el PR: `./vendor/bin/pint`, `php artisan test` y `npm run build`.
 Ver [`CONTRIBUTING.md`](CONTRIBUTING.md) para el detalle.
+
+## Despliegue
+
+Ver `docs/RUNBOOK.md` para instalación en la estación, red local, impresión térmica, respaldos y UAT.
