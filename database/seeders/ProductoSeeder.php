@@ -58,6 +58,8 @@ class ProductoSeeder extends Seeder
                 'costo_usd' => null,
                 'margen_ganancia' => null,
                 'precio_usd' => 8.00,
+                'tipo_descuento' => 'porcentaje',
+                'valor_descuento' => 0,
                 'es_combo' => true,
                 'activo' => true,
             ]
@@ -73,7 +75,7 @@ class ProductoSeeder extends Seeder
                     'combo_producto_id' => $combo->id,
                     'componente_producto_id' => $componente->id,
                 ],
-                ['cantidad' => 1, 'porcentaje_descuento' => 0]
+                ['cantidad' => 1]
             );
         }
 

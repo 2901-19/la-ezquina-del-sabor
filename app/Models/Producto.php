@@ -12,7 +12,7 @@ class Producto extends Model
 
     protected $table = 'productos';
 
-    protected $fillable = ['receta_id', 'indexar_costo_receta', 'nombre', 'tipo_precio', 'costo_usd', 'margen_ganancia', 'precio_usd', 'es_combo', 'activo'];
+    protected $fillable = ['receta_id', 'indexar_costo_receta', 'nombre', 'tipo_precio', 'costo_usd', 'margen_ganancia', 'precio_usd', 'tipo_descuento', 'valor_descuento', 'es_combo', 'activo'];
 
     protected $casts = ['activo' => 'boolean', 'es_combo' => 'boolean', 'indexar_costo_receta' => 'boolean', 'costo_usd' => 'decimal:2'];
 

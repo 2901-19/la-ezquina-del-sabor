@@ -49,12 +49,18 @@
                                         <input type="text" name="nombre" id="fComboNombre" class="input-brand" required minlength="2" maxlength="255" placeholder="Ej. Combo Esquina">
                                     </div>
                                     <div class="field">
-                                        <label class="label">Descuento del combo (%) <span class="req">*</span></label>
-                                        <div class="input-margin">
-                                            <input type="number" name="porcentaje_descuento" id="fComboDescuento" class="input-brand padx-r" step="0.01" min="0" max="100" value="0" required>
-                                            <span class="post">%</span>
+                                        <label class="label">Descuento del combo <span class="req">*</span></label>
+                                        <div class="filter-selects">
+                                            <select name="tipo_descuento" id="fComboTipoDescuento" class="select-brand">
+                                                <option value="porcentaje">Porcentaje (%)</option>
+                                                <option value="monto">Monto fijo (USD)</option>
+                                            </select>
+                                            <div class="input-money">
+                                                <span class="pre" id="fComboValorPrefijo">%</span>
+                                                <input type="number" name="valor_descuento" id="fComboValorDescuento" class="input-brand padx" step="0.01" min="0" value="0" required>
+                                            </div>
                                         </div>
-                                        <p class="help-text">Se aplica sobre la suma de los componentes.</p>
+                                        <p class="help-text">Se aplica sobre la suma de los componentes, no sobre el precio de cada uno.</p>
                                     </div>
                                 </div>
                             </div>
@@ -149,11 +155,13 @@ function recalcularCombo() {
         suma += subtotal;
     });
 
-    var descuento = parseFloat(document.getElementById('fComboDescuento').value) || 0;
-    descuento = Math.min(Math.max(descuento, 0), 100);
+    var tipo = document.getElementById('fComboTipoDescuento').value;
+    var valor = Math.max(parseFloat(document.getElementById('fComboValorDescuento').value) || 0, 0);
 
-    var monto = suma * (descuento / 100);
-    var total = suma - monto;
+    var monto = tipo === 'monto'
+        ? Math.min(valor, suma)
+        : suma * (Math.min(valor, 100) / 100);
+    var total = Math.max(0, suma - monto);
 
     document.getElementById('cSumaComponentes').textContent = '$ ' + suma.toFixed(2);
     document.getElementById('cDescuentoMonto').textContent = '-$ ' + monto.toFixed(2);
@@ -162,6 +170,12 @@ function recalcularCombo() {
 
     var vacio = document.getElementById('componentesVacio');
     if (vacio) vacio.style.display = filas.length ? 'none' : 'block';
+}
+
+function actualizarPrefijoDescuento() {
+    var tipo = document.getElementById('fComboTipoDescuento').value;
+    document.getElementById('fComboValorPrefijo').textContent = tipo === 'monto' ? '$' : '%';
+    document.getElementById('fComboValorDescuento').max = tipo === 'monto' ? '' : 100;
 }
 
 function agregarComponente(productoId, cantidad) {
@@ -202,7 +216,9 @@ window.cargarDetalleCombo = function (record) {
         agregarComponente(componente.producto_id, componente.cantidad);
     });
 
-    document.getElementById('fComboDescuento').value = record.porcentaje_descuento || 0;
+    document.getElementById('fComboTipoDescuento').value = record.tipo_descuento || 'porcentaje';
+    document.getElementById('fComboValorDescuento').value = record.valor_descuento || 0;
+    actualizarPrefijoDescuento();
     recalcularCombo();
 };
 
@@ -210,7 +226,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initDataTable('tablaCombos', '{{ route("catalogo.combos.data") }}', [
         {data:'nombre',name:'nombre'},
         {data:'combo_detalles_count',name:'combo_detalles_count',orderable:false,searchable:false},
-        {data:'descuento',name:'descuento',orderable:false,searchable:false,render:function (d) { return (parseFloat(d) || 0).toFixed(2) + ' %'; }},
+        {data:'descuento',name:'descuento',orderable:false,searchable:false},
         {data:'precio_usd',name:'precio_usd'},
         {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},
         {data:'activo',name:'activo',orderable:false},
@@ -221,7 +237,11 @@ document.addEventListener('DOMContentLoaded', function () {
         agregarComponente();
     });
 
-    document.getElementById('fComboDescuento').addEventListener('input', recalcularCombo);
+    document.getElementById('fComboValorDescuento').addEventListener('input', recalcularCombo);
+    document.getElementById('fComboTipoDescuento').addEventListener('change', function () {
+        actualizarPrefijoDescuento();
+        recalcularCombo();
+    });
 
     document.getElementById('modalCombo').addEventListener('show.bs.modal', function () {
         var form = this.querySelector('.ajax-form');
@@ -230,7 +250,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!esEdicion) {
             document.getElementById('componentesBody').innerHTML = '';
             indiceComponente = 0;
-            document.getElementById('fComboDescuento').value = 0;
+            document.getElementById('fComboTipoDescuento').value = 'porcentaje';
+            document.getElementById('fComboValorDescuento').value = 0;
+            actualizarPrefijoDescuento();
             agregarComponente();
         }
     });

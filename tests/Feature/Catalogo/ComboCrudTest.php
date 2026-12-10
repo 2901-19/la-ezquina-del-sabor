@@ -63,14 +63,15 @@ class ComboCrudTest extends TestCase
     {
         $producto = $this->producto('Hamburguesa', 5.00);
         $combo = $this->producto('Combo Data', 5.00, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $producto->id, 'cantidad' => 1, 'porcentaje_descuento' => 15]);
+        $combo->update(['tipo_descuento' => 'porcentaje', 'valor_descuento' => 15]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $producto->id, 'cantidad' => 1]);
 
         $response = $this->actingAs($this->user)->getJson('/catalogo/combos/data');
 
         $response->assertStatus(200)
             ->assertJsonPath('data.0.nombre', 'Combo Data')
             ->assertJsonPath('data.0.combo_detalles_count', 1)
-            ->assertJsonPath('data.0.descuento', 15);
+            ->assertJsonPath('data.0.descuento', '15,00 %');
     }
 
     public function test_crear_combo_calcula_precio_sobre_suma_con_descuento(): void
@@ -80,7 +81,8 @@ class ComboCrudTest extends TestCase
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/combos', [
             'nombre' => 'Combo Esquina',
-            'porcentaje_descuento' => 10,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 10,
             'componentes' => [
                 ['producto_id' => $hamburguesa->id, 'cantidad' => 1],
                 ['producto_id' => $refresco->id, 'cantidad' => 2],
@@ -93,19 +95,54 @@ class ComboCrudTest extends TestCase
 
         // (5.50 * 1 + 1.25 * 2) = 8.00; 10% descuento => 7.20
         $this->assertTrue($combo->es_combo);
-        $this->assertSame('7.20', $combo->precio_usd);
+        $this->assertEqualsWithDelta(7.2, (float) $combo->precio_usd, 0.001);
+        $this->assertSame('porcentaje', $combo->tipo_descuento);
+        $this->assertEqualsWithDelta(10.0, (float) $combo->valor_descuento, 0.001);
         $this->assertSame(2, ComboDetalle::where('combo_producto_id', $combo->id)->count());
-        $this->assertSame(
-            10.0,
-            (float) ComboDetalle::where('combo_producto_id', $combo->id)->value('porcentaje_descuento')
-        );
+    }
+
+    public function test_crear_combo_con_descuento_de_monto_fijo(): void
+    {
+        $hamburguesa = $this->producto('Hamburguesa', 5.50);
+        $refresco = $this->producto('Refresco', 1.25);
+
+        $this->actingAs($this->user)->postJson('/catalogo/combos', [
+            'nombre' => 'Combo Monto',
+            'tipo_descuento' => 'monto',
+            'valor_descuento' => 2,
+            'componentes' => [
+                ['producto_id' => $hamburguesa->id, 'cantidad' => 1],
+                ['producto_id' => $refresco->id, 'cantidad' => 2],
+            ],
+        ])->assertStatus(200);
+
+        $combo = Producto::where('nombre', 'Combo Monto')->firstOrFail();
+
+        // (5.50 + 2.50) = 8.00; monto fijo 2.00 => 6.00
+        $this->assertSame('monto', $combo->tipo_descuento);
+        $this->assertEqualsWithDelta(6.0, (float) $combo->precio_usd, 0.001);
+    }
+
+    public function test_descuento_de_monto_no_puede_superar_la_suma(): void
+    {
+        $producto = $this->producto('Hamburguesa', 5.00);
+
+        $this->actingAs($this->user)->postJson('/catalogo/combos', [
+            'nombre' => 'Combo Imposible',
+            'tipo_descuento' => 'monto',
+            'valor_descuento' => 8,
+            'componentes' => [
+                ['producto_id' => $producto->id, 'cantidad' => 1],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('valor_descuento');
     }
 
     public function test_crear_combo_sin_componentes_falla(): void
     {
         $this->actingAs($this->user)->postJson('/catalogo/combos', [
             'nombre' => 'Combo Vacío',
-            'porcentaje_descuento' => 5,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 5,
             'componentes' => [],
         ])->assertStatus(422)->assertJsonValidationErrors('componentes');
     }
@@ -116,11 +153,12 @@ class ComboCrudTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/catalogo/combos', [
             'nombre' => 'Combo 150',
-            'porcentaje_descuento' => 150,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 150,
             'componentes' => [
                 ['producto_id' => $producto->id, 'cantidad' => 1],
             ],
-        ])->assertStatus(422)->assertJsonValidationErrors('porcentaje_descuento');
+        ])->assertStatus(422)->assertJsonValidationErrors('valor_descuento');
     }
 
     public function test_crear_combo_no_permite_componentes_duplicados(): void
@@ -129,7 +167,8 @@ class ComboCrudTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/catalogo/combos', [
             'nombre' => 'Combo Duplicado',
-            'porcentaje_descuento' => 5,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 5,
             'componentes' => [
                 ['producto_id' => $producto->id, 'cantidad' => 1],
                 ['producto_id' => $producto->id, 'cantidad' => 2],
@@ -143,7 +182,8 @@ class ComboCrudTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/catalogo/combos', [
             'nombre' => 'Combo Anidado',
-            'porcentaje_descuento' => 5,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 5,
             'componentes' => [
                 ['producto_id' => $otroCombo->id, 'cantidad' => 1],
             ],
@@ -156,8 +196,8 @@ class ComboCrudTest extends TestCase
         $refresco = $this->producto('Refresco', 1.25);
 
         $combo = $this->producto('Combo Mostrar', 6.75, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $refresco->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $refresco->id, 'cantidad' => 1]);
 
         $this->actingAs($this->user)
             ->getJson("/catalogo/combos/{$combo->id}")
@@ -184,11 +224,12 @@ class ComboCrudTest extends TestCase
         $papas = $this->producto('Papas', 2.00);
 
         $combo = $this->producto('Combo Editable', 5.50, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1]);
 
         $this->actingAs($this->user)->putJson("/catalogo/combos/{$combo->id}", [
             'nombre' => 'Combo Editable',
-            'porcentaje_descuento' => 20,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 20,
             'componentes' => [
                 ['producto_id' => $hamburguesa->id, 'cantidad' => 1],
                 ['producto_id' => $papas->id, 'cantidad' => 1],
@@ -205,11 +246,12 @@ class ComboCrudTest extends TestCase
     {
         $producto = $this->producto('Hamburguesa', 5.50);
         $combo = $this->producto('Combo Ego', 5.50, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $producto->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $producto->id, 'cantidad' => 1]);
 
         $this->actingAs($this->user)->putJson("/catalogo/combos/{$combo->id}", [
             'nombre' => 'Combo Ego',
-            'porcentaje_descuento' => 0,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 0,
             'componentes' => [
                 ['producto_id' => $combo->id, 'cantidad' => 1],
             ],
@@ -244,7 +286,8 @@ class ComboCrudTest extends TestCase
 
         $this->actingAs($usuario)->postJson('/catalogo/combos', [
             'nombre' => 'Combo Prohibido',
-            'porcentaje_descuento' => 0,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 0,
             'componentes' => [
                 ['producto_id' => $producto->id, 'cantidad' => 1],
             ],
@@ -255,7 +298,8 @@ class ComboCrudTest extends TestCase
     {
         $hamburguesa = $this->producto('Hamburguesa', 5.00);
         $combo = $this->producto('Combo Dinámico', 5.00, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1, 'porcentaje_descuento' => 10]);
+        $combo->update(['tipo_descuento' => 'porcentaje', 'valor_descuento' => 10]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1]);
 
         $this->actingAs($this->user)->putJson("/catalogo/productos/{$hamburguesa->id}", [
             'nombre' => 'Hamburguesa',
@@ -295,7 +339,7 @@ class ComboCrudTest extends TestCase
         ]);
 
         $combo = $this->producto('Combo Receta', 2.00, true);
-        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
+        ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $hamburguesa->id, 'cantidad' => 1]);
 
         // Sube el costo de la materia prima: 4.00 -> 6.00 => hamburguesa 3.00
         $materia->update(['costo_unitario_usd' => 6.00]);

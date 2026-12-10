@@ -33,7 +33,13 @@ class ComboController extends Controller
         return datatables()->eloquent(
             Producto::where('es_combo', true)->withCount('comboDetalles')
         )
-            ->addColumn('descuento', fn (Producto $combo) => (float) $this->combos->descuentoDe($combo))
+            ->addColumn('descuento', function (Producto $combo) {
+                $descuento = $this->combos->descuentoDe($combo);
+
+                return $descuento['tipo'] === 'monto'
+                    ? '$ '.number_format($descuento['valor'], 2, ',', '.')
+                    : number_format($descuento['valor'], 2, ',', '.').' %';
+            })
             ->addColumn('precio_bs', fn (Producto $combo) => round((float) $combo->precio_usd * $tasaBcv, 2))
             ->addColumn('acciones', function (Producto $combo) {
                 return '
@@ -64,7 +70,8 @@ class ComboController extends Controller
             'data' => [
                 'id' => $combo->id,
                 'nombre' => $combo->nombre,
-                'porcentaje_descuento' => $this->combos->descuentoDe($combo),
+                'tipo_descuento' => $this->combos->descuentoDe($combo)['tipo'],
+                'valor_descuento' => $this->combos->descuentoDe($combo)['valor'],
                 'suma_componentes' => $this->combos->sumaComponentes($combo),
                 'precio_usd' => (float) $combo->precio_usd,
                 'activo' => (bool) $combo->activo,
@@ -89,7 +96,7 @@ class ComboController extends Controller
                 'activo' => true,
             ]);
 
-            $this->combos->sincronizar($combo, $request->componentes, (float) $request->porcentaje_descuento);
+            $this->combos->sincronizar($combo, $request->componentes, (string) $request->tipo_descuento, (float) $request->valor_descuento);
 
             return $combo;
         });
@@ -113,7 +120,7 @@ class ComboController extends Controller
                 'activo' => $request->boolean('activo', true),
             ]);
 
-            $this->combos->sincronizar($combo, $request->componentes, (float) $request->porcentaje_descuento);
+            $this->combos->sincronizar($combo, $request->componentes, (string) $request->tipo_descuento, (float) $request->valor_descuento);
         });
 
         return response()->json([

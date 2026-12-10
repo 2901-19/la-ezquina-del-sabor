@@ -9,12 +9,17 @@ use Illuminate\Support\Facades\DB;
 class ComboService
 {
     /**
-     * El descuento es del combo y se replica en cada línea de `combo_detalles`
-     * (el esquema guarda el porcentaje a nivel de detalle).
+     * El descuento vive en el combo (producto) y aplica al precio final, no a
+     * cada componente.
      */
-    public function sincronizar(Producto $combo, array $componentes, float $porcentajeDescuento): void
+    public function sincronizar(Producto $combo, array $componentes, string $tipoDescuento = 'porcentaje', float $valorDescuento = 0): void
     {
-        DB::transaction(function () use ($combo, $componentes, $porcentajeDescuento) {
+        DB::transaction(function () use ($combo, $componentes, $tipoDescuento, $valorDescuento) {
+            $combo->update([
+                'tipo_descuento' => $tipoDescuento,
+                'valor_descuento' => $valorDescuento,
+            ]);
+
             $combo->comboDetalles()->delete();
 
             foreach ($componentes as $componente) {
@@ -22,7 +27,6 @@ class ComboService
                     'combo_producto_id' => $combo->id,
                     'componente_producto_id' => $componente['producto_id'],
                     'cantidad' => $componente['cantidad'],
-                    'porcentaje_descuento' => $porcentajeDescuento,
                 ]);
             }
 
@@ -40,20 +44,32 @@ class ComboService
 
     public function calcularPrecio(Producto $combo): float
     {
-        $detalles = $combo->comboDetalles()->with('componenteProducto')->get();
+        $suma = $this->sumaComponentes($combo);
+        $montoDescuento = $this->montoDescuento($suma, $combo);
 
-        $suma = $detalles->sum(
-            fn (ComboDetalle $detalle) => $detalle->cantidad * (float) ($detalle->componenteProducto?->precio_usd ?? 0)
-        );
-
-        $descuento = $this->descuentoDe($combo);
-
-        return round($suma * (1 - $descuento / 100), 2);
+        return round(max(0, $suma - $montoDescuento), 2);
     }
 
-    public function descuentoDe(Producto $combo): float
+    public function montoDescuento(float $suma, Producto $combo): float
     {
-        return (float) ($combo->comboDetalles()->value('porcentaje_descuento') ?? 0);
+        $valor = (float) ($combo->valor_descuento ?? 0);
+
+        if ($combo->tipo_descuento === 'monto') {
+            return round(min($valor, $suma), 2);
+        }
+
+        return round($suma * ($valor / 100), 2);
+    }
+
+    /**
+     * @return array{tipo: string, valor: float}
+     */
+    public function descuentoDe(Producto $combo): array
+    {
+        return [
+            'tipo' => (string) ($combo->tipo_descuento ?? 'porcentaje'),
+            'valor' => (float) ($combo->valor_descuento ?? 0),
+        ];
     }
 
     public function sumaComponentes(Producto $combo): float

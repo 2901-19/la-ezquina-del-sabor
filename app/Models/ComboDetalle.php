@@ -8,7 +8,7 @@ class ComboDetalle extends Model
 {
     protected $table = 'combo_detalles';
 
-    protected $fillable = ['combo_producto_id', 'componente_producto_id', 'cantidad', 'porcentaje_descuento'];
+    protected $fillable = ['combo_producto_id', 'componente_producto_id', 'cantidad'];
 
     public function comboProducto()
     {
