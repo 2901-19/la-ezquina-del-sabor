@@ -23,14 +23,58 @@ class StockService
 
     public function verificarStock(MateriaPrima $mp): array
     {
-        $estado = 'optimo';
-        if ($mp->stock_actual <= $mp->stock_minimo * 0.5) {
-            $estado = 'critico';
-        } elseif ($mp->stock_actual <= $mp->stock_minimo) {
-            $estado = 'bajo';
+        return ['estado' => $this->estadoStock($mp), 'stock' => (float) $mp->stock_actual];
+    }
+
+    /**
+     * Regla única de estado de stock usada por UI, filtros y alertas:
+     * crítico <= 50% del mínimo, bajo <= 150% del mínimo.
+     */
+    public function estadoStock(MateriaPrima $mp): string
+    {
+        $minimo = (float) $mp->stock_minimo;
+        $actual = (float) $mp->stock_actual;
+
+        if ($minimo <= 0) {
+            return $actual <= 0 ? 'critico' : 'optimo';
         }
 
-        return ['estado' => $estado, 'stock' => $mp->stock_actual];
+        if ($actual <= 0 || $actual <= $minimo * 0.5) {
+            return 'critico';
+        }
+
+        if ($actual <= $minimo * 1.5) {
+            return 'bajo';
+        }
+
+        return 'optimo';
+    }
+
+    /**
+     * @return array{criticos: int, bajos: int, total: int, materias: array<int, array{id: int, nombre: string, stock_actual: float, stock_minimo: float, unidad_medida: string, estado: string}>}
+     */
+    public function alertas(): array
+    {
+        $materias = MateriaPrima::orderBy('nombre')->get();
+
+        $alerta = $materias
+            ->map(fn (MateriaPrima $mp) => [
+                'id' => $mp->id,
+                'nombre' => $mp->nombre,
+                'stock_actual' => (float) $mp->stock_actual,
+                'stock_minimo' => (float) $mp->stock_minimo,
+                'unidad_medida' => $mp->unidad_medida,
+                'estado' => $this->estadoStock($mp),
+            ])
+            ->filter(fn (array $mp) => $mp['estado'] !== 'optimo')
+            ->values();
+
+        return [
+            'criticos' => $alerta->where('estado', 'critico')->count(),
+            'bajos' => $alerta->where('estado', 'bajo')->count(),
+            'total' => $materias->count(),
+            'materias' => $alerta->all(),
+        ];
     }
 
     /**

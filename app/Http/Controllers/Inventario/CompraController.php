@@ -8,6 +8,8 @@ use App\Models\Compra;
 use App\Models\CompraDetalle;
 use App\Models\MateriaPrima;
 use App\Models\MovimientoInventario;
+use App\Services\StockService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CompraController extends Controller
@@ -46,7 +48,15 @@ class CompraController extends Controller
                 'nota' => $validated['notas'] ?? null,
             ]);
 
-            return response()->json(['success' => true, 'message' => 'Compra registrada exitosamente.']);
+            $estado = app(StockService::class)->estadoStock($mp->fresh());
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Compra registrada exitosamente.',
+                'advertencias' => $estado === 'optimo' ? [] : [
+                    $mp->nombre.' sigue con stock '.$estado.' ('.$mp->fresh()->stock_actual.' '.$mp->unidad_medida.').',
+                ],
+            ]);
         });
     }
 
@@ -57,11 +67,24 @@ class CompraController extends Controller
         return response()->json(['success' => true, 'data' => $compra]);
     }
 
-    public function data()
+    public function data(Request $request)
     {
-        return datatables()->eloquent(
-            Compra::with('compraDetalles.materiaPrima')->orderByDesc('fecha_compra')
-        )
+        $query = Compra::with('compraDetalles.materiaPrima')->orderByDesc('fecha_compra');
+
+        if ($request->filled('desde')) {
+            $query->whereDate('fecha_compra', '>=', $request->date('desde'));
+        }
+
+        if ($request->filled('hasta')) {
+            $query->whereDate('fecha_compra', '<=', $request->date('hasta'));
+        }
+
+        $resumen = [
+            'compras' => (clone $query)->count(),
+            'total_usd' => round((float) (clone $query)->sum('total'), 2),
+        ];
+
+        return datatables()->eloquent($query)
             ->addColumn('fecha_compra', fn ($compra) => $compra->fecha_compra->format('d/m/Y'))
             ->editColumn('total', fn ($compra) => '$ '.number_format($compra->total, 2))
             ->addColumn('materia_prima', function ($compra) {
@@ -71,6 +94,7 @@ class CompraController extends Controller
                 return '<div class="row-actions"><button class="icon-btn" data-act="ver-compra" data-id="'.$compra->id.'" title="Ver detalle"><i class="bi bi-eye"></i></button></div>';
             })
             ->rawColumns(['acciones'])
+            ->with('resumen', $resumen)
             ->make(true);
     }
 }

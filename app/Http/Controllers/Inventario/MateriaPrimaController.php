@@ -6,23 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventario\StoreMateriaPrimaRequest;
 use App\Http\Requests\Inventario\UpdateMateriaPrimaRequest;
 use App\Models\MateriaPrima;
+use App\Services\StockService;
 use Illuminate\Http\Request;
 
 class MateriaPrimaController extends Controller
 {
     public function index(Request $request)
     {
-        $materiasPrimas = MateriaPrima::orderBy('nombre')->get();
+        $alertas = app(StockService::class)->alertas();
 
-        $criticas = $materiasPrimas->filter(fn ($mp) => $this->estadoStock($mp) === 'critico')->count();
-        $bajas = $materiasPrimas->filter(fn ($mp) => $this->estadoStock($mp) === 'bajo')->count();
-
-        return view('inventario.materias-primas', compact('materiasPrimas', 'criticas', 'bajas'));
+        return view('inventario.materias-primas', [
+            'materiasPrimas' => MateriaPrima::orderBy('nombre')->get(),
+            'criticas' => $alertas['criticos'],
+            'bajas' => $alertas['bajos'],
+            'totalMaterias' => $alertas['total'],
+        ]);
     }
 
     public function show(MateriaPrima $materias_prima)
     {
-        $materias_prima->estado_stock = $this->estadoStock($materias_prima);
+        $materias_prima->estado_stock = app(StockService::class)->estadoStock($materias_prima);
 
         return response()->json(['success' => true, 'data' => $materias_prima]);
     }
@@ -36,8 +39,12 @@ class MateriaPrimaController extends Controller
         }
 
         return datatables()->eloquent($query)
-            ->addColumn('estado_stock', fn ($mp) => $this->estadoStock($mp))
-            ->editColumn('stock_actual', fn ($mp) => '<span class="stock '.$this->estadoStock($mp).'">'.number_format($mp->stock_actual, 2).'</span>')
+            ->addColumn('estado_stock', fn ($mp) => app(StockService::class)->estadoStock($mp))
+            ->editColumn('stock_actual', function ($mp) {
+                $estado = app(StockService::class)->estadoStock($mp);
+
+                return '<span class="stock '.$estado.'">'.number_format($mp->stock_actual, 2).'</span>';
+            })
             ->editColumn('costo_unitario_usd', fn ($mp) => '$ '.number_format($mp->costo_unitario_usd, 2))
             ->addColumn('acciones', function ($mp) {
                 return '
@@ -61,23 +68,6 @@ class MateriaPrimaController extends Controller
             ->make(true);
     }
 
-    private function estadoStock(MateriaPrima $mp): string
-    {
-        if ($mp->stock_minimo <= 0) {
-            return $mp->stock_actual <= 0 ? 'critico' : 'optimo';
-        }
-
-        if ($mp->stock_actual <= 0 || $mp->stock_actual <= $mp->stock_minimo * 0.5) {
-            return 'critico';
-        }
-
-        if ($mp->stock_actual <= $mp->stock_minimo * 1.5) {
-            return 'bajo';
-        }
-
-        return 'optimo';
-    }
-
     private function filtrarPorEstado($query, string $estado): void
     {
         $critico = fn ($q) => $q->where('stock_actual', '<=', 0)
@@ -98,6 +88,11 @@ class MateriaPrimaController extends Controller
                 $q->whereNot($critico)->whereNot($bajo);
             });
         }
+    }
+
+    public function alertas()
+    {
+        return response()->json(['success' => true, 'data' => app(StockService::class)->alertas()]);
     }
 
     public function store(StoreMateriaPrimaRequest $request)

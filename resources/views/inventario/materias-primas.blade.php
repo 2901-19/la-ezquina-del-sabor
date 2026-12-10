@@ -70,6 +70,13 @@
 
     <!-- Compras -->
     <div class="tab-pane fade" id="tabCompras" role="tabpanel">
+        <div class="filter-card">
+            <div class="filter-selects">
+                <input type="date" class="input-brand" id="comprasDesde" aria-label="Compras desde">
+                <input type="date" class="input-brand" id="comprasHasta" aria-label="Compras hasta">
+            </div>
+            <span class="filter-count" id="comprasResumen"></span>
+        </div>
         <div class="table-panel">
             <table class="table display" id="tablaCompras" style="width:100%">
                 <thead>
@@ -86,6 +93,13 @@
 
     <!-- Mermas -->
     <div class="tab-pane fade" id="tabMermas" role="tabpanel">
+        <div class="filter-card">
+            <div class="filter-selects">
+                <input type="date" class="input-brand" id="mermasDesde" aria-label="Mermas desde">
+                <input type="date" class="input-brand" id="mermasHasta" aria-label="Mermas hasta">
+            </div>
+            <span class="filter-count" id="mermasResumen"></span>
+        </div>
         <div class="table-panel">
             <table class="table display" id="tablaMermas" style="width:100%">
                 <thead>
@@ -415,9 +429,15 @@ function initInventarioDataTable() {
     $('#filtroStock').on('change', function() { matTable.ajax.reload(); });
 
     // Compras
-    $('#tablaCompras').DataTable({
+    const comprasTable = $('#tablaCompras').DataTable({
         processing: true, serverSide: true,
-        ajax: '{{ route("inventario.compras.data") }}',
+        ajax: {
+            url: '{{ route("inventario.compras.data") }}',
+            data: function (d) {
+                d.desde = document.getElementById('comprasDesde').value;
+                d.hasta = document.getElementById('comprasHasta').value;
+            },
+        },
         columns: [
             {data:'fecha_compra', name:'fecha_compra'},
             {data:'materia_prima', name:'materia_prima', orderable:false},
@@ -428,11 +448,25 @@ function initInventarioDataTable() {
         pageLength: 10,
         language: {search:'', zeroRecords:'Sin compras registradas.', loadingRecords:'Cargando...', paginate:{first:'<i class="bi bi-chevron-double-left"></i>',last:'<i class="bi bi-chevron-double-right"></i>',next:'<i class="bi bi-chevron-right"></i>',previous:'<i class="bi bi-chevron-left"></i>'}}
     });
+    comprasTable.on('xhr', function (e, settings, json) {
+        if (!json || !json.resumen) return;
+        document.getElementById('comprasResumen').textContent =
+            json.resumen.compras + ' compras · $ ' + Number(json.resumen.total_usd).toFixed(2);
+    });
+    ['comprasDesde', 'comprasHasta'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () { comprasTable.ajax.reload(); });
+    });
 
     // Mermas
-    $('#tablaMermas').DataTable({
+    const mermasTable = $('#tablaMermas').DataTable({
         processing: true, serverSide: true,
-        ajax: '{{ route("inventario.mermas.data") }}',
+        ajax: {
+            url: '{{ route("inventario.mermas.data") }}',
+            data: function (d) {
+                d.desde = document.getElementById('mermasDesde').value;
+                d.hasta = document.getElementById('mermasHasta').value;
+            },
+        },
         columns: [
             {data:'fecha', name:'fecha', orderable:false},
             {data:'materia_prima_nombre', name:'materia_prima_nombre'},
@@ -443,6 +477,14 @@ function initInventarioDataTable() {
         dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>',
         pageLength: 10,
         language: {search:'', zeroRecords:'Sin mermas registradas.', loadingRecords:'Cargando...', paginate:{first:'<i class="bi bi-chevron-double-left"></i>',last:'<i class="bi bi-chevron-double-right"></i>',next:'<i class="bi bi-chevron-right"></i>',previous:'<i class="bi bi-chevron-left"></i>'}}
+    });
+    mermasTable.on('xhr', function (e, settings, json) {
+        if (!json || !json.resumen) return;
+        document.getElementById('mermasResumen').textContent =
+            json.resumen.mermas + ' mermas · $ ' + Number(json.resumen.total_costo).toFixed(2) + ' en costo';
+    });
+    ['mermasDesde', 'mermasHasta'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () { mermasTable.ajax.reload(); });
     });
 
     // Movimientos

@@ -41,6 +41,24 @@
             <div class="kpi-value" style="font-family:var(--font-mono);">{{ number_format((float)$tasaBcv, 2, ',', '.') }}</div>
             <div class="kpi-meta">Bs/USD</div>
         </div>
+
+        <a href="{{ route('inventario.materias-primas.index') }}" class="card-kpi" style="text-decoration:none;">
+            <div class="kpi-label"><i class="bi bi-exclamation-triangle"></i> Alertas de stock</div>
+            <div class="kpi-value">
+                {{ $alertasStock['criticos'] + $alertasStock['bajos'] }}
+            </div>
+            <div class="kpi-meta">
+                @if ($alertasStock['criticos'] > 0)
+                    <span style="color:var(--danger);font-weight:600;">{{ $alertasStock['criticos'] }} críticos</span>
+                @endif
+                @if ($alertasStock['bajos'] > 0)
+                    <span style="color:var(--warn);font-weight:600;">{{ $alertasStock['bajos'] }} bajos</span>
+                @endif
+                @if ($alertasStock['criticos'] + $alertasStock['bajos'] === 0)
+                    Todo el stock está óptimo
+                @endif
+            </div>
+        </a>
     </div>
 </div>
 

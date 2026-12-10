@@ -82,6 +82,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/inventario/mermas/data', [MermaController::class, 'data'])->name('inventario.mermas.data');
         Route::get('/inventario/mermas/{movimiento_inventario}', [MermaController::class, 'show'])->name('inventario.mermas.show');
         Route::get('/inventario/movimientos/data', [MovimientoInventarioController::class, 'data'])->name('inventario.movimientos.data');
+        Route::get('/inventario/alertas', [MateriaPrimaController::class, 'alertas'])->name('inventario.alertas');
     });
 
     Route::middleware('permiso:editar_inventario')->group(function () {
@@ -179,6 +180,7 @@ Route::middleware(['auth'])->group(function () {
     // Reportes
     Route::middleware('permiso:ver_reportes')->group(function () {
         Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
+        Route::get('/reportes/mermas', [ReporteController::class, 'mermas'])->name('reportes.mermas');
     });
 
     Route::middleware('permiso:exportar_reportes')->group(function () {

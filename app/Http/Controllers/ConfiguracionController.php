@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Configuracion;
+use App\Services\RecetaCostoService;
 use Illuminate\Http\Request;
 
 class ConfiguracionController extends Controller
@@ -29,13 +30,23 @@ class ConfiguracionController extends Controller
             'params_precios' => 'nullable|json',
         ]);
 
+        $tasaAnterior = Configuracion::obtener('tasa_bcv');
+
         foreach ($validated as $clave => $valor) {
             Configuracion::guardar($clave, $valor);
+        }
+
+        $tasaCambio = (float) $tasaAnterior !== (float) $validated['tasa_bcv'];
+
+        if ($tasaCambio) {
+            Configuracion::guardar('tasa_bcv_actualizada_en', now()->toDateTimeString());
+            app(RecetaCostoService::class)->recalcularTodo();
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Configuración actualizada exitosamente.',
+            'data' => ['tasa_actualizada' => $tasaCambio, 'tasa_bcv' => (float) $validated['tasa_bcv']],
         ]);
     }
 }
