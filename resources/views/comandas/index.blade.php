@@ -33,20 +33,12 @@
                 <input type="search" class="input-brand" placeholder="Buscar producto…"
                        aria-label="Buscar producto" x-model="busqueda">
             </div>
-            <div class="pos-chips" role="group" aria-label="Filtrar por categoría">
-                <button type="button" class="pos-chip" :class="{ 'active': categoria === '' }"
-                        @click="categoria = ''">Todos</button>
-                @foreach ($categorias as $categoria)
-                    <button type="button" class="pos-chip"
-                            :class="{ 'active': categoria === '{{ $categoria->id }}' }"
-                            @click="categoria = '{{ $categoria->id }}'">{{ $categoria->nombre }}</button>
-                @endforeach
-            </div>
+            <span class="filter-count" x-text="filtrados.length + ' producto(s)'"></span>
         </div>
 
         <div class="pos-grid-wrap">
             <div class="pos-grid">
-                <template x-for="producto in filtrados" :key="producto.id">
+                <template x-for="producto in visibles" :key="producto.id">
                     <button type="button" class="product-card" @click="agregar(producto)"
                             :aria-label="'Agregar ' + producto.nombre">
                         <span class="product-card-name" x-text="producto.nombre"></span>
@@ -59,6 +51,16 @@
                     <i class="bi bi-search"></i>
                     <p>No hay productos que mostrar</p>
                 </div>
+            </div>
+
+            <div class="filter-selects" style="justify-content:center; margin-top:12px;" x-show="totalPaginas > 1">
+                <button type="button" class="btn-cancel" @click="paginaAnterior()" :disabled="pagina === 1">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </button>
+                <span class="filter-count" x-text="'Página ' + pagina + ' de ' + totalPaginas"></span>
+                <button type="button" class="btn-cancel" @click="paginaSiguiente()" :disabled="pagina === totalPaginas">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </button>
             </div>
         </div>
     </section>

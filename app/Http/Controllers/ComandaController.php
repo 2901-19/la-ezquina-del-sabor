@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Comandas\CobrarComandaRequest;
 use App\Http\Requests\Comandas\StoreComandaRequest;
 use App\Http\Requests\Comandas\UpdateComandaRequest;
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\ComandaDetalle;
@@ -25,15 +24,14 @@ class ComandaController extends Controller
      */
     public function index()
     {
-        $categorias = Categoria::where('activa', true)->orderBy('nombre')->get();
         $productos = Producto::where('activo', true)
             ->orderBy('nombre')
-            ->get(['id', 'categoria_id', 'nombre', 'precio_usd', 'es_combo']);
+            ->get(['id', 'nombre', 'precio_usd', 'es_combo']);
         $clientes = Cliente::orderBy('nombre')->get(['id', 'nombre', 'telefono']);
         $jornadaAbierta = Jornada::where('estado', 'abierta')->exists();
         $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
-        return view('comandas.index', compact('categorias', 'productos', 'clientes', 'jornadaAbierta', 'tasaBcv'));
+        return view('comandas.index', compact('productos', 'clientes', 'jornadaAbierta', 'tasaBcv'));
     }
 
     /**

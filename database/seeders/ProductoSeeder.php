@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Categoria;
 use App\Models\ComboDetalle;
 use App\Models\Producto;
 use App\Models\Receta;
@@ -13,20 +12,19 @@ class ProductoSeeder extends Seeder
 {
     public function run(): void
     {
-        $categoria = fn (string $nombre) => Categoria::where('nombre', $nombre)->firstOrFail()->id;
         $receta = fn (string $nombre) => Receta::where('nombre', $nombre)->firstOrFail();
 
         $productos = [
-            ['categoria' => 'Hamburguesas',    'receta' => 'Receta Hamburguesa Esquina', 'nombre' => 'Hamburguesa Esquina',   'tipo_precio' => 'margen',   'margen_ganancia' => 35.00, 'precio_usd' => 0],
-            ['categoria' => 'Perros calientes', 'receta' => 'Receta Perro Caliente',      'nombre' => 'Perro Caliente',        'tipo_precio' => 'margen',   'margen_ganancia' => 30.00, 'precio_usd' => 0],
-            ['categoria' => 'Arepas',          'receta' => 'Receta Arepa Dominó',        'nombre' => 'Arepa Dominó',          'tipo_precio' => 'margen',   'margen_ganancia' => 32.00, 'precio_usd' => 0],
-            ['categoria' => 'Arepas',          'receta' => 'Receta Arepa Reina Pepiada', 'nombre' => 'Arepa Reina Pepiada',   'tipo_precio' => 'margen',   'margen_ganancia' => 28.00, 'precio_usd' => 0],
-            ['categoria' => 'Extras',          'receta' => 'Receta Papas Fritas',        'nombre' => 'Papas Fritas Extra',    'tipo_precio' => 'margen',   'margen_ganancia' => 25.00, 'precio_usd' => 0],
-            ['categoria' => 'Bebidas',         'receta' => 'Receta Refresco',            'nombre' => 'Refresco 500ml',        'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.25],
-            ['categoria' => 'Bebidas',         'receta' => 'Receta Jugo Natural',        'nombre' => 'Jugo Natural',          'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.75],
-            ['categoria' => 'Hamburguesas',    'receta' => 'Receta Hamburguesa Especial', 'nombre' => 'Hamburguesa Especial', 'tipo_precio' => 'margen',   'margen_ganancia' => 40.00, 'precio_usd' => 0],
-            ['categoria' => 'Extras',          'receta' => 'Receta Tocineta Extra',      'nombre' => 'Tocineta Extra',        'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.50],
-            ['categoria' => 'Arepas',          'receta' => 'Receta Arepa Dominó Especial', 'nombre' => 'Arepa Dominó Especial', 'tipo_precio' => 'margen', 'margen_ganancia' => 30.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Hamburguesa Esquina', 'nombre' => 'Hamburguesa Esquina',   'tipo_precio' => 'margen',   'margen_ganancia' => 35.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Perro Caliente',      'nombre' => 'Perro Caliente',        'tipo_precio' => 'margen',   'margen_ganancia' => 30.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Arepa Dominó',        'nombre' => 'Arepa Dominó',          'tipo_precio' => 'margen',   'margen_ganancia' => 32.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Arepa Reina Pepiada', 'nombre' => 'Arepa Reina Pepiada',   'tipo_precio' => 'margen',   'margen_ganancia' => 28.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Papas Fritas',        'nombre' => 'Papas Fritas Extra',    'tipo_precio' => 'margen',   'margen_ganancia' => 25.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Refresco',            'nombre' => 'Refresco 500ml',        'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.25],
+            ['receta' => 'Receta Jugo Natural',        'nombre' => 'Jugo Natural',          'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.75],
+            ['receta' => 'Receta Hamburguesa Especial', 'nombre' => 'Hamburguesa Especial', 'tipo_precio' => 'margen',   'margen_ganancia' => 40.00, 'precio_usd' => 0],
+            ['receta' => 'Receta Tocineta Extra',      'nombre' => 'Tocineta Extra',        'tipo_precio' => 'definido', 'margen_ganancia' => null,  'precio_usd' => 1.50],
+            ['receta' => 'Receta Arepa Dominó Especial', 'nombre' => 'Arepa Dominó Especial', 'tipo_precio' => 'margen', 'margen_ganancia' => 30.00, 'precio_usd' => 0],
         ];
 
         foreach ($productos as $p) {
@@ -39,7 +37,6 @@ class ProductoSeeder extends Seeder
             Producto::updateOrCreate(
                 ['nombre' => $p['nombre']],
                 [
-                    'categoria_id' => $categoria($p['categoria']),
                     'receta_id' => $recetaModel->id,
                     'indexar_costo_receta' => $p['tipo_precio'] === 'margen',
                     'tipo_precio' => $p['tipo_precio'],
@@ -55,7 +52,6 @@ class ProductoSeeder extends Seeder
         $combo = Producto::updateOrCreate(
             ['nombre' => 'Combo Esquina'],
             [
-                'categoria_id' => $categoria('Combos'),
                 'receta_id' => null,
                 'indexar_costo_receta' => false,
                 'tipo_precio' => 'definido',

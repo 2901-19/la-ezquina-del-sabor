@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Categoria;
 use App\Models\Comanda;
 use App\Models\Jornada;
 use App\Models\Permiso;
@@ -55,7 +54,6 @@ class ConcurrenciaTest extends TestCase
         ]);
 
         $this->producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 5,

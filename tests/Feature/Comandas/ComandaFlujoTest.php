@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Comandas;
 
-use App\Models\Categoria;
 use App\Models\Comanda;
 use App\Models\Jornada;
 use App\Models\MateriaPrima;
@@ -59,8 +58,6 @@ class ComandaFlujoTest extends TestCase
             'estado' => 'abierta',
         ]);
 
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-
         $this->carne = MateriaPrima::create([
             'nombre' => 'Carne molida',
             'unidad_medida' => 'kg',
@@ -78,7 +75,6 @@ class ComandaFlujoTest extends TestCase
         $receta->recalcularCosto();
 
         $this->hamburguesa = Producto::create([
-            'categoria_id' => $categoria->id,
             'receta_id' => $receta->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
@@ -208,7 +204,6 @@ class ComandaFlujoTest extends TestCase
         $principal->recalcularCosto();
 
         $producto = Producto::create([
-            'categoria_id' => $this->hamburguesa->categoria_id,
             'receta_id' => $principal->id,
             'nombre' => 'Hamburguesa Doble',
             'tipo_precio' => 'definido',

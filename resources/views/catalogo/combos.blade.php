@@ -17,7 +17,6 @@
         <thead>
             <tr>
                 <th>Nombre</th>
-                <th>Categoría</th>
                 <th class="col-num">Componentes</th>
                 <th class="col-num">Descuento</th>
                 <th class="col-num">Precio USD</th>
@@ -48,15 +47,6 @@
                                     <div class="field">
                                         <label class="label">Nombre <span class="req">*</span></label>
                                         <input type="text" name="nombre" id="fComboNombre" class="input-brand" required minlength="2" maxlength="255" placeholder="Ej. Combo Esquina">
-                                    </div>
-                                    <div class="field">
-                                        <label class="label">Categoría <span class="req">*</span></label>
-                                        <select name="categoria_id" id="fComboCategoria" class="select-brand" required>
-                                            <option value="">Selecciona categoría</option>
-                                            @foreach($categorias as $cat)
-                                            <option value="{{ $cat->id }}">{{ $cat->nombre }}</option>
-                                            @endforeach
-                                        </select>
                                     </div>
                                     <div class="field">
                                         <label class="label">Descuento del combo (%) <span class="req">*</span></label>
@@ -219,7 +209,6 @@ window.cargarDetalleCombo = function (record) {
 document.addEventListener('DOMContentLoaded', function () {
     initDataTable('tablaCombos', '{{ route("catalogo.combos.data") }}', [
         {data:'nombre',name:'nombre'},
-        {data:'categoria.nombre',name:'categoria_id'},
         {data:'combo_detalles_count',name:'combo_detalles_count',orderable:false,searchable:false},
         {data:'descuento',name:'descuento',orderable:false,searchable:false,render:function (d) { return (parseFloat(d) || 0).toFixed(2) + ' %'; }},
         {data:'precio_usd',name:'precio_usd'},

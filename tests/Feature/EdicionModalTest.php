@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Permiso;
 use App\Models\Producto;
@@ -47,22 +46,9 @@ class EdicionModalTest extends TestCase
         ]);
     }
 
-    public function test_show_categoria_para_edicion(): void
-    {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-
-        $this->actingAs($this->user)
-            ->getJson("/catalogo/categorias/{$categoria->id}")
-            ->assertStatus(200)
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.nombre', 'Bebidas');
-    }
-
     public function test_show_combo_para_edicion(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Combos', 'activa' => true]);
         $combo = Producto::create([
-            'categoria_id' => $categoria->id,
             'nombre' => 'Combo Esquina',
             'tipo_precio' => 'definido',
             'precio_usd' => 8.00,

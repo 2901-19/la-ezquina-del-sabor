@@ -3,7 +3,6 @@
 namespace Tests\Feature\Sistema;
 
 use App\Models\Auditoria;
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Configuracion;
@@ -62,7 +61,6 @@ class AuditoriaTest extends TestCase
     private function comanda(float $total = 10): Comanda
     {
         $producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => $total,

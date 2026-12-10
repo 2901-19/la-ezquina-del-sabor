@@ -12,7 +12,6 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             PermisoSeeder::class,
             PermisoRolSeeder::class,
-            CategoriaSeeder::class,
             ConfiguracionSeeder::class,
             MateriaPrimaSeeder::class,
             RecetaSeeder::class,

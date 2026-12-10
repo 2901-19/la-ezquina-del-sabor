@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Catalogo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalogo\StoreComboRequest;
 use App\Http\Requests\Catalogo\UpdateComboRequest;
-use App\Models\Categoria;
 use App\Models\Producto;
 use App\Services\ComboService;
 use App\Services\TasaBcvService;
@@ -18,14 +17,13 @@ class ComboController extends Controller
 
     public function index(Request $request)
     {
-        $categorias = Categoria::where('activa', true)->orderBy('nombre')->get();
         $productos = Producto::where('es_combo', false)
             ->where('activo', true)
             ->orderBy('nombre')
             ->get(['id', 'nombre', 'precio_usd']);
         $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
-        return view('catalogo.combos', compact('categorias', 'productos', 'tasaBcv'));
+        return view('catalogo.combos', compact('productos', 'tasaBcv'));
     }
 
     public function data(Request $request)
@@ -33,7 +31,7 @@ class ComboController extends Controller
         $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
         return datatables()->eloquent(
-            Producto::where('es_combo', true)->with('categoria')->withCount('comboDetalles')
+            Producto::where('es_combo', true)->withCount('comboDetalles')
         )
             ->addColumn('descuento', fn (Producto $combo) => (float) $this->combos->descuentoDe($combo))
             ->addColumn('precio_bs', fn (Producto $combo) => round((float) $combo->precio_usd * $tasaBcv, 2))
@@ -59,15 +57,13 @@ class ComboController extends Controller
             return response()->json(['success' => false, 'message' => 'El producto no es un combo.'], 404);
         }
 
-        $combo->load(['categoria', 'comboDetalles.componenteProducto']);
+        $combo->load(['comboDetalles.componenteProducto']);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'id' => $combo->id,
                 'nombre' => $combo->nombre,
-                'categoria_id' => $combo->categoria_id,
-                'categoria' => $combo->categoria,
                 'porcentaje_descuento' => $this->combos->descuentoDe($combo),
                 'suma_componentes' => $this->combos->sumaComponentes($combo),
                 'precio_usd' => (float) $combo->precio_usd,
@@ -86,7 +82,6 @@ class ComboController extends Controller
     {
         $combo = DB::transaction(function () use ($request) {
             $combo = Producto::create([
-                'categoria_id' => $request->categoria_id,
                 'nombre' => $request->nombre,
                 'tipo_precio' => 'definido',
                 'precio_usd' => 0,
@@ -114,7 +109,6 @@ class ComboController extends Controller
 
         DB::transaction(function () use ($request, $combo) {
             $combo->update([
-                'categoria_id' => $request->categoria_id,
                 'nombre' => $request->nombre,
                 'activo' => $request->boolean('activo', true),
             ]);

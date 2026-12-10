@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Reportes;
 
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Credito;
@@ -53,10 +52,7 @@ class ReporteTest extends TestCase
             'monto_inicial' => 0,
             'estado' => 'abierta',
         ]);
-
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $this->producto = Producto::create([
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 10,

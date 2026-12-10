@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Catalogo\CategoriaController;
 use App\Http\Controllers\Catalogo\ComboController;
 use App\Http\Controllers\Catalogo\ProductoController;
 use App\Http\Controllers\Catalogo\RecetaController;
@@ -39,9 +38,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/catalogo/productos', [ProductoController::class, 'index'])->name('catalogo.productos.index');
         Route::get('/catalogo/productos/data', [ProductoController::class, 'data'])->name('catalogo.productos.data');
         Route::get('/catalogo/productos/{producto}', [ProductoController::class, 'show'])->name('catalogo.productos.show');
-        Route::get('/catalogo/categorias', [CategoriaController::class, 'index'])->name('catalogo.categorias.index');
-        Route::get('/catalogo/categorias/data', [CategoriaController::class, 'data'])->name('catalogo.categorias.data');
-        Route::get('/catalogo/categorias/{categoria}', [CategoriaController::class, 'show'])->name('catalogo.categorias.show');
         Route::get('/catalogo/recetas', [RecetaController::class, 'index'])->name('catalogo.recetas.index');
         Route::get('/catalogo/recetas/data', [RecetaController::class, 'data'])->name('catalogo.recetas.data');
         Route::get('/catalogo/recetas/{receta}', [RecetaController::class, 'show'])->name('catalogo.recetas.show');
@@ -53,19 +49,16 @@ Route::middleware(['auth'])->group(function () {
     // Catálogo — escritura granular por acción
     Route::middleware('permiso:crear_catalogo')->group(function () {
         Route::post('catalogo/productos', [ProductoController::class, 'store'])->name('catalogo.productos.store');
-        Route::post('catalogo/categorias', [CategoriaController::class, 'store'])->name('catalogo.categorias.store');
         Route::post('catalogo/combos', [ComboController::class, 'store'])->name('catalogo.combos.store');
     });
 
     Route::middleware('permiso:editar_catalogo')->group(function () {
         Route::match(['put', 'patch'], 'catalogo/productos/{producto}', [ProductoController::class, 'update'])->name('catalogo.productos.update');
-        Route::match(['put', 'patch'], 'catalogo/categorias/{categoria}', [CategoriaController::class, 'update'])->name('catalogo.categorias.update');
         Route::match(['put', 'patch'], 'catalogo/combos/{combo}', [ComboController::class, 'update'])->name('catalogo.combos.update');
     });
 
     Route::middleware('permiso:eliminar_catalogo')->group(function () {
         Route::delete('catalogo/productos/{producto}', [ProductoController::class, 'destroy'])->name('catalogo.productos.destroy');
-        Route::delete('catalogo/categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('catalogo.categorias.destroy');
         Route::delete('catalogo/combos/{combo}', [ComboController::class, 'destroy'])->name('catalogo.combos.destroy');
     });
 

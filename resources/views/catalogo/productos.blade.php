@@ -11,12 +11,6 @@
         <input type="text" id="buscar" placeholder="Buscar producto…" class="input-brand" aria-label="Buscar producto" />
     </div>
     <div class="filter-selects">
-        <select id="filtroCat" class="select-brand" aria-label="Filtrar por categoría">
-            <option value="">Todas las categorías</option>
-            @foreach($categorias as $cat)
-            <option value="{{ $cat->nombre }}">{{ $cat->nombre }}</option>
-            @endforeach
-        </select>
         <select id="filtroEstado" class="select-brand" aria-label="Filtrar por estado">
             <option value="">Todos los estados</option>
             <option value="Activo">Activo</option>
@@ -31,7 +25,6 @@
         <thead>
             <tr>
                 <th>Producto</th>
-                <th>Categoría</th>
                 <th>Tipo de precio</th>
                 <th class="col-num">Precio USD</th>
                 <th class="col-num">Precio Bs</th>
@@ -64,15 +57,6 @@
                                     <div class="field">
                                         <label class="label">Nombre <span class="req">*</span></label>
                                         <input type="text" name="nombre" id="fNombre" class="input-brand" placeholder="Ej. Hamburguesa Esquina" required pattern="[A-Za-záéíóúñÁÉÍÓÚÑ\s\-\.]+" minlength="2" maxlength="255">
-                                    </div>
-                                    <div class="field">
-                                        <label class="label">Categoría <span class="req">*</span></label>
-                                        <select name="categoria_id" id="fCategoria" class="select-brand" required>
-                                            <option value="">Selecciona categoría</option>
-                                            @foreach($categorias as $cat)
-                                            <option value="{{ $cat->id }}">{{ $cat->nombre }}</option>
-                                            @endforeach
-                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -264,11 +248,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     initDataTable('tablaProductos', '{{ route("catalogo.productos.data") }}', [
-        {data:'nombre',name:'nombre'},{data:'categoria.nombre',name:'categoria_id'},
+        {data:'nombre',name:'nombre'},
         {data:'tipo_precio',name:'tipo_precio'},{data:'precio_usd',name:'precio_usd'},
         {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},{data:'activo',name:'activo',searchable:false},
         {data:'acciones',name:'acciones',orderable:false,searchable:false}
-    ], { '#filtroCat': 1, '#filtroEstado': 5 });
+    ], { '#filtroEstado': 4 });
 
     document.addEventListener('click', function(e) {
         var verBtn = e.target.closest('[data-act="ver-producto"]');
@@ -286,7 +270,6 @@ document.addEventListener('DOMContentLoaded', function() {
             var activo = p.activo ? '<span class="badge-mov badge-entrada">Activo</span>' : '<span class="badge-mov badge-merma">Inactivo</span>';
             var html = '<div class="row g-3">';
             html += '<div class="col-md-12"><div class="text-muted" style="font-size:12px">Nombre</div><div class="fw-bold fs-5">'+(p.nombre || '—')+'</div></div>';
-            html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Categoría</div><div class="fw-bold">'+(p.categoria ? p.categoria.nombre : '—')+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Receta vinculada</div><div class="fw-bold">'+receta+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Tipo de precio</div><div class="fw-bold">'+tipo+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Estado</div><div>'+activo+'</div></div>';

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Clientes;
 
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Configuracion;
@@ -160,7 +159,6 @@ class FidelizacionTest extends TestCase
         ]);
 
         $producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 10,

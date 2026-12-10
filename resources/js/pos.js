@@ -13,7 +13,8 @@ Alpine.data('posApp', (config) => ({
     productos: config.productos ?? [],
     clientes: config.clientes ?? [],
     busqueda: '',
-    categoria: '',
+    pagina: 1,
+    porPagina: 12,
     carrito: [],
     clienteId: '',
     nombreTemporal: '',
@@ -25,6 +26,8 @@ Alpine.data('posApp', (config) => ({
         this.resetFormulario();
 
         // Al elegir un cliente registrado se sugiere su teléfono (editable).
+        this.$watch('busqueda', () => { this.pagina = 1; });
+
         this.$watch('clienteId', (valor) => {
             const cliente = this.clientes.find((item) => String(item.id) === String(valor));
             this.telefono = cliente ? (cliente.telefono ?? '') : '';
@@ -34,12 +37,25 @@ Alpine.data('posApp', (config) => ({
     get filtrados() {
         const texto = this.busqueda.trim().toLowerCase();
 
-        return this.productos.filter((producto) => {
-            const coincideCategoria = !this.categoria || String(producto.categoria_id) === String(this.categoria);
-            const coincideTexto = !texto || producto.nombre.toLowerCase().includes(texto);
+        return this.productos.filter((producto) => !texto || producto.nombre.toLowerCase().includes(texto));
+    },
 
-            return coincideCategoria && coincideTexto;
-        });
+    get totalPaginas() {
+        return Math.max(1, Math.ceil(this.filtrados.length / this.porPagina));
+    },
+
+    get visibles() {
+        const inicio = (this.pagina - 1) * this.porPagina;
+
+        return this.filtrados.slice(inicio, inicio + this.porPagina);
+    },
+
+    paginaSiguiente() {
+        if (this.pagina < this.totalPaginas) this.pagina++;
+    },
+
+    paginaAnterior() {
+        if (this.pagina > 1) this.pagina--;
     },
 
     get totalUsd() {

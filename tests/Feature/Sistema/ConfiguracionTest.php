@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Sistema;
 
-use App\Models\Categoria;
 use App\Models\Configuracion;
 use App\Models\Permiso;
 use App\Models\Producto;
@@ -49,7 +48,6 @@ class ConfiguracionTest extends TestCase
     public function test_el_precio_usa_el_margen_por_defecto_configurado(): void
     {
         $producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'margen',
             'costo_usd' => 10,
@@ -69,7 +67,6 @@ class ConfiguracionTest extends TestCase
     public function test_el_precio_usa_el_margen_del_producto_si_esta_definido(): void
     {
         $producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Perro',
             'tipo_precio' => 'margen',
             'costo_usd' => 10,

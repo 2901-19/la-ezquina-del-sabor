@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Comandas;
 
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Jornada;
@@ -60,7 +59,6 @@ class ComandaEdicionAnulacionTest extends TestCase
         ]);
 
         $this->producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 10,

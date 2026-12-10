@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Catalogo;
 
-use App\Models\Categoria;
 use App\Models\Comanda;
 use App\Models\ComandaDetalle;
 use App\Models\ComboDetalle;
@@ -48,8 +47,7 @@ class ProductoCrudTest extends TestCase
 
     public function test_listar_productos(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-        Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
+        Producto::create(['nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
 
         $response = $this->actingAs($this->user)->get('/catalogo/productos');
 
@@ -58,10 +56,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_margen_calcula_precio(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'margen',
             'costo_usd' => 4.00,
@@ -76,10 +72,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_definido(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Refresco 500ml',
             'tipo_precio' => 'definido',
             'precio_usd' => 1.25,
@@ -93,10 +87,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_activo_checkbox_web(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Jugo de Naranja',
             'tipo_precio' => 'definido',
             'precio_usd' => 2.00,
@@ -110,10 +102,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_sin_checkbox_activo(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Jugo de Mora',
             'tipo_precio' => 'definido',
             'precio_usd' => 2.20,
@@ -126,11 +116,9 @@ class ProductoCrudTest extends TestCase
 
     public function test_validar_nombre_duplicado(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
+        Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 6.00,
@@ -143,10 +131,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_validar_margen_sin_costo(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'margen',
             'margen_ganancia' => 35,
@@ -159,11 +145,9 @@ class ProductoCrudTest extends TestCase
 
     public function test_editar_producto(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 4.00, 'margen_ganancia' => 35, 'precio_usd' => 5.40, 'es_combo' => false, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 4.00, 'margen_ganancia' => 35, 'precio_usd' => 5.40, 'es_combo' => false, 'activo' => true]);
 
         $response = $this->actingAs($this->user)->putJson('/catalogo/productos/'.$producto->id, [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa Especial',
             'tipo_precio' => 'margen',
             'costo_usd' => 5.00,
@@ -178,22 +162,19 @@ class ProductoCrudTest extends TestCase
 
     public function test_show_incluye_relaciones_y_precio_bs(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
 
         $response = $this->actingAs($this->user)->getJson('/catalogo/productos/'.$producto->id);
 
         $response->assertStatus(200)
             ->assertJson(['success' => true])
             ->assertJsonPath('data.nombre', 'Jugo Natural')
-            ->assertJsonPath('data.categoria.nombre', 'Bebidas')
             ->assertJsonPath('data.precio_bs', 1431.50);
     }
 
     public function test_eliminar_producto_sin_referencias(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 1.75, 'es_combo' => false, 'activo' => true]);
 
         $response = $this->actingAs($this->user)->deleteJson('/catalogo/productos/'.$producto->id);
 
@@ -203,8 +184,7 @@ class ProductoCrudTest extends TestCase
 
     public function test_eliminar_producto_usado_en_comanda_se_bloquea(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
         $jornada = Jornada::create(['fecha_apertura' => now(), 'usuario_apertura_id' => $this->user->id, 'monto_inicial' => 0, 'estado' => 'abierta']);
         $comanda = Comanda::create(['jornada_id' => $jornada->id, 'usuario_id' => $this->user->id, 'tasa_bcv_aplicada' => 818.00, 'numero_correlativo_diario' => 1, 'estado_comanda' => 'montar', 'total_usd' => 5.00, 'total_ve' => 4090.00]);
         ComandaDetalle::create(['comanda_id' => $comanda->id, 'producto_id' => $producto->id, 'cantidad' => 1, 'precio_unitario_usd' => 5.00, 'tipo_entrega' => 'comer_aqui']);
@@ -217,9 +197,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_eliminar_producto_componente_de_combo_se_bloquea(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Papas Fritas', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
-        $combo = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Combo Esquina', 'tipo_precio' => 'definido', 'precio_usd' => 8.00, 'es_combo' => true, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Papas Fritas', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
+        $combo = Producto::create(['nombre' => 'Combo Esquina', 'tipo_precio' => 'definido', 'precio_usd' => 8.00, 'es_combo' => true, 'activo' => true]);
         ComboDetalle::create(['combo_producto_id' => $combo->id, 'componente_producto_id' => $producto->id, 'cantidad' => 1, 'porcentaje_descuento' => 0]);
 
         $response = $this->actingAs($this->user)->deleteJson('/catalogo/productos/'.$producto->id);
@@ -230,38 +209,22 @@ class ProductoCrudTest extends TestCase
 
     public function test_permiso_requerido_para_crear(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $roleSinPermiso = Role::create(['nombre' => 'Solo Lectura', 'descripcion' => 'Sin permisos']);
         $permisoVer = Permiso::where('codigo', 'ver_catalogo')->first();
         $roleSinPermiso->permisos()->sync([$permisoVer->id]);
         $sinPermiso = Usuario::create(['rol_id' => $roleSinPermiso->id, 'username' => 'solo.lectura', 'password_hash' => bcrypt('1234'), 'nombre_completo' => 'Solo Lectura', 'activo' => true]);
 
-        $response = $this->actingAs($sinPermiso)->postJson('/catalogo/productos', ['nombre' => 'X', 'categoria_id' => $categoria->id, 'tipo_precio' => 'definido', 'precio_usd' => 1]);
+        $response = $this->actingAs($sinPermiso)->postJson('/catalogo/productos', ['nombre' => 'X', 'tipo_precio' => 'definido', 'precio_usd' => 1]);
 
         $response->assertStatus(403);
     }
 
-    public function test_data_filtra_por_categoria(): void
-    {
-        $bebidas = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-        $comidas = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        Producto::create(['categoria_id' => $bebidas->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
-        Producto::create(['categoria_id' => $comidas->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
-
-        $response = $this->actingAs($this->user)->getJson('/catalogo/productos/data?columns[1][data]=categoria.nombre&columns[1][name]=categoria_id&columns[1][search][value]=Bebidas');
-
-        $response->assertStatus(200)
-            ->assertJsonFragment(['nombre' => 'Jugo Natural'])
-            ->assertJsonMissing(['nombre' => 'Hamburguesa']);
-    }
-
     public function test_data_filtra_por_estado(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
-        Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Perro Caliente', 'tipo_precio' => 'definido', 'precio_usd' => 4.00, 'es_combo' => false, 'activo' => false]);
+        Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
+        Producto::create(['nombre' => 'Perro Caliente', 'tipo_precio' => 'definido', 'precio_usd' => 4.00, 'es_combo' => false, 'activo' => false]);
 
-        $response = $this->actingAs($this->user)->getJson('/catalogo/productos/data?columns[5][data]=activo&columns[5][name]=activo&columns[5][search][value]=Inactivo');
+        $response = $this->actingAs($this->user)->getJson('/catalogo/productos/data?columns[4][data]=activo&columns[4][name]=activo&columns[4][search][value]=Inactivo');
 
         $response->assertStatus(200)
             ->assertJsonFragment(['nombre' => 'Perro Caliente'])
@@ -270,10 +233,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_data_busqueda_global_filtra_por_nombre(): void
     {
-        $bebidas = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-        $comidas = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        Producto::create(['categoria_id' => $bebidas->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
-        Producto::create(['categoria_id' => $comidas->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
+        Producto::create(['nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
+        Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
 
         $col = function (int $i, string $name, string $searchable) {
             return "columns[$i][data]=$name&columns[$i][name]=$name&columns[$i][searchable]=$searchable&columns[$i][orderable]=true&columns[$i][search][value]=&columns[$i][search][regex]=false";
@@ -281,12 +242,11 @@ class ProductoCrudTest extends TestCase
 
         $params = 'search[value]=Hamburguesa&search[regex]=false&'.implode('&', [
             $col(0, 'nombre', 'true'),
-            $col(1, 'categoria_id', 'true'),
-            $col(2, 'tipo_precio', 'true'),
-            $col(3, 'precio_usd', 'true'),
-            $col(4, 'precio_bs', 'false'),
-            $col(5, 'activo', 'false'),
-            $col(6, 'acciones', 'false'),
+            $col(1, 'tipo_precio', 'true'),
+            $col(2, 'precio_usd', 'true'),
+            $col(3, 'precio_bs', 'false'),
+            $col(4, 'activo', 'false'),
+            $col(5, 'acciones', 'false'),
         ]);
 
         $response = $this->actingAs($this->user)->getJson('/catalogo/productos/data?'.$params);
@@ -320,11 +280,9 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_toggle_usa_costo_de_receta(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $receta = $this->crearRecetaConCosto(2, 2.00);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'receta_id' => $receta->id,
             'indexar_costo_receta' => '1',
             'nombre' => 'Hamburguesa',
@@ -341,11 +299,9 @@ class ProductoCrudTest extends TestCase
 
     public function test_crear_producto_toggle_off_usa_costo_manual(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $receta = $this->crearRecetaConCosto(2, 2.00);
 
         $response = $this->actingAs($this->user)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'receta_id' => $receta->id,
             'indexar_costo_receta' => '0',
             'nombre' => 'Hamburguesa',
@@ -362,10 +318,8 @@ class ProductoCrudTest extends TestCase
 
     public function test_cambiar_cantidad_receta_actualiza_costo_y_precio_producto(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $receta = $this->crearRecetaConCosto(2, 2.00);
         $producto = Producto::create([
-            'categoria_id' => $categoria->id,
             'receta_id' => $receta->id,
             'indexar_costo_receta' => true,
             'nombre' => 'Hamburguesa',
@@ -392,13 +346,11 @@ class ProductoCrudTest extends TestCase
 
     public function test_cambiar_costo_materia_prima_actualiza_receta_y_producto(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $materiaPrima = MateriaPrima::create(['nombre' => 'Carne', 'unidad_medida' => 'kg', 'stock_actual' => 10, 'stock_minimo' => 2, 'costo_unitario_usd' => 2.00]);
         $receta = Receta::create(['nombre' => 'Mixta Esquina', 'descripcion' => null, 'costo_total_usd' => 0]);
         RecetaDetalle::create(['receta_id' => $receta->id, 'materia_prima_id' => $materiaPrima->id, 'cantidad_requerida' => 2]);
         $receta->recalcularCosto();
         $producto = Producto::create([
-            'categoria_id' => $categoria->id,
             'receta_id' => $receta->id,
             'indexar_costo_receta' => true,
             'nombre' => 'Hamburguesa',
@@ -418,10 +370,9 @@ class ProductoCrudTest extends TestCase
 
     public function test_backfill_indexa_productos_con_receta(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $receta = $this->crearRecetaConCosto(1, 1.00);
-        $conReceta = Producto::create(['categoria_id' => $categoria->id, 'receta_id' => $receta->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 1.00, 'margen_ganancia' => 35, 'precio_usd' => 1.35, 'es_combo' => false, 'activo' => true]);
-        $sinReceta = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
+        $conReceta = Producto::create(['receta_id' => $receta->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 1.00, 'margen_ganancia' => 35, 'precio_usd' => 1.35, 'es_combo' => false, 'activo' => true]);
+        $sinReceta = Producto::create(['nombre' => 'Jugo Natural', 'tipo_precio' => 'definido', 'precio_usd' => 2.00, 'es_combo' => false, 'activo' => true]);
 
         DB::table('productos')
             ->whereNotNull('receta_id')
@@ -433,8 +384,7 @@ class ProductoCrudTest extends TestCase
 
     public function test_get_precio_margen_no_duplica_margen(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
-        $producto = Producto::create(['categoria_id' => $categoria->id, 'nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 4.00, 'margen_ganancia' => 35, 'precio_usd' => 5.40, 'es_combo' => false, 'activo' => true]);
+        $producto = Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'margen', 'costo_usd' => 4.00, 'margen_ganancia' => 35, 'precio_usd' => 5.40, 'es_combo' => false, 'activo' => true]);
 
         $resultado = app(PrecioService::class)->getPrecio($producto, 818.00);
 

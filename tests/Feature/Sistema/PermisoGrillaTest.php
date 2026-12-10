@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Sistema;
 
-use App\Models\Categoria;
 use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\Usuario;
@@ -145,10 +144,7 @@ class PermisoGrillaTest extends TestCase
             'activo' => true,
         ]);
 
-        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activa' => true]);
-
         $this->actingAs($usuario)->postJson('/catalogo/productos', [
-            'categoria_id' => $categoria->id,
             'nombre' => 'Jugo',
             'tipo_precio' => 'definido',
             'precio_usd' => 1.5,

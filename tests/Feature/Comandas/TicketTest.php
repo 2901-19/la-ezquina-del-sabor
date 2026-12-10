@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Comandas;
 
-use App\Models\Categoria;
 use App\Models\Comanda;
 use App\Models\Configuracion;
 use App\Models\Jornada;
@@ -54,10 +53,7 @@ class TicketTest extends TestCase
             'monto_inicial' => 100,
             'estado' => 'abierta',
         ]);
-
-        $categoria = Categoria::create(['nombre' => 'Comidas', 'activa' => true]);
         $producto = Producto::create([
-            'categoria_id' => $categoria->id,
             'nombre' => 'Hamburguesa',
             'tipo_precio' => 'definido',
             'precio_usd' => 5.50,

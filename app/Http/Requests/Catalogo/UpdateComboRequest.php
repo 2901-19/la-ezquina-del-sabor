@@ -22,7 +22,6 @@ class UpdateComboRequest extends FormRequest
                 'max:255',
                 Rule::unique('productos', 'nombre')->ignore($this->route('combo')?->id),
             ],
-            'categoria_id' => 'required|integer|exists:categorias,id',
             'porcentaje_descuento' => 'required|numeric|min:0|max:100',
             'componentes' => 'required|array|min:1',
             'componentes.*.producto_id' => [

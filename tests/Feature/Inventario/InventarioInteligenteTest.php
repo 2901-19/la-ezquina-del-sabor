@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Inventario;
 
-use App\Models\Categoria;
 use App\Models\Compra;
 use App\Models\Configuracion;
 use App\Models\MateriaPrima;
@@ -118,7 +117,6 @@ class InventarioInteligenteTest extends TestCase
         $receta->recalcularCosto();
 
         $producto = Producto::create([
-            'categoria_id' => Categoria::create(['nombre' => 'Comidas', 'activa' => true])->id,
             'receta_id' => $receta->id,
             'indexar_costo_receta' => true,
             'nombre' => 'Hamburguesa',
