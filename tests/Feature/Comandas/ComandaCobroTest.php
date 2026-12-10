@@ -247,6 +247,9 @@ class ComandaCobroTest extends TestCase
             'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']],
         ])->assertStatus(200);
 
+        // Fecha explícita para no depender del default de la BD (zona horaria).
+        Comanda::latest('id')->firstOrFail()->update(['fecha_creacion' => now()]);
+
         $this->actingAs($this->user)
             ->getJson('/comandas/data?desde='.now()->toDateString().'&hasta='.now()->toDateString())
             ->assertStatus(200)
