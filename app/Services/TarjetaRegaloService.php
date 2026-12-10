@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cliente;
 use App\Models\TarjetaRegalo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -14,37 +15,43 @@ class TarjetaRegaloService
      */
     public function emitir(Cliente $cliente, int $puntos, ?string $fechaExpiracion = null): TarjetaRegalo
     {
-        $puntosService = app(PuntosService::class);
-        $valor = $puntosService->valorEnUsd($puntos);
+        return DB::transaction(function () use ($cliente, $puntos, $fechaExpiracion) {
+            // El lock serializa emisiones concurrentes del mismo cliente para
+            // que no puedan canjear los mismos puntos dos veces.
+            $cliente = Cliente::whereKey($cliente->id)->lockForUpdate()->firstOrFail();
 
-        if ($valor <= 0) {
-            throw ValidationException::withMessages([
-                'puntos' => 'La tarjeta debe tener un valor mayor a cero.',
+            $puntosService = app(PuntosService::class);
+            $valor = $puntosService->valorEnUsd($puntos);
+
+            if ($valor <= 0) {
+                throw ValidationException::withMessages([
+                    'puntos' => 'La tarjeta debe tener un valor mayor a cero.',
+                ]);
+            }
+
+            if (! $puntosService->canjearPuntos($cliente, $puntos, null, 'Emisión de tarjeta de regalo')) {
+                throw ValidationException::withMessages([
+                    'puntos' => 'El cliente no tiene puntos suficientes.',
+                ]);
+            }
+
+            $tarjeta = TarjetaRegalo::create([
+                'cliente_id' => $cliente->id,
+                'codigo' => $this->codigoUnico(),
+                'valor_usd' => $valor,
+                'saldo_usd' => $valor,
+                'estado' => 'activa',
+                'fecha_emision' => now()->toDateString(),
+                'fecha_expiracion' => $fechaExpiracion,
             ]);
-        }
 
-        if (! $puntosService->canjearPuntos($cliente, $puntos, null, 'Emisión de tarjeta de regalo')) {
-            throw ValidationException::withMessages([
-                'puntos' => 'El cliente no tiene puntos suficientes.',
+            AuditoriaService::registrarAccion('emitir_tarjeta', $tarjeta, [
+                'puntos_canjeados' => $puntos,
+                'valor_usd' => $tarjeta->valor_usd,
             ]);
-        }
 
-        $tarjeta = TarjetaRegalo::create([
-            'cliente_id' => $cliente->id,
-            'codigo' => $this->codigoUnico(),
-            'valor_usd' => $valor,
-            'saldo_usd' => $valor,
-            'estado' => 'activa',
-            'fecha_emision' => now()->toDateString(),
-            'fecha_expiracion' => $fechaExpiracion,
-        ]);
-
-        AuditoriaService::registrarAccion('emitir_tarjeta', $tarjeta, [
-            'puntos_canjeados' => $puntos,
-            'valor_usd' => $tarjeta->valor_usd,
-        ]);
-
-        return $tarjeta;
+            return $tarjeta;
+        });
     }
 
     public function consultar(string $codigo): ?TarjetaRegalo

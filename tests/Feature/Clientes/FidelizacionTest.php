@@ -5,6 +5,7 @@ namespace Tests\Feature\Clientes;
 use App\Models\Cliente;
 use App\Models\Comanda;
 use App\Models\Configuracion;
+use App\Models\HistorialPunto;
 use App\Models\Jornada;
 use App\Models\Permiso;
 use App\Models\Producto;
@@ -204,11 +205,11 @@ class FidelizacionTest extends TestCase
         $this->assertEqualsWithDelta(0.0, (float) $tarjeta->fresh()->saldo_usd, 0.001);
         $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
 
-        // Puntos por la compra: 10 USD * 2 = 20 acumulados.
+        // Puntos solo por lo pagado sin tarjeta: 5 USD * 2 = 10 acumulados.
         $this->assertDatabaseHas('historial_puntos', [
             'cliente_id' => $this->cliente->id,
             'comanda_id' => $comanda->id,
-            'puntos_variacion' => 20,
+            'puntos_variacion' => 10,
             'tipo_operacion' => 'acumulacion',
         ]);
     }
@@ -235,5 +236,25 @@ class FidelizacionTest extends TestCase
 
         $this->actingAs($usuario)->getJson('/tarjetas/data')->assertStatus(403);
         $this->actingAs($usuario)->postJson('/tarjetas', ['cliente_id' => $this->cliente->id, 'puntos' => 1])->assertStatus(403);
+    }
+
+    public function test_emision_de_tarjeta_es_atomica_si_falla_la_creacion(): void
+    {
+        $this->cliente->update(['puntos_acumulados' => 100]);
+
+        TarjetaRegalo::creating(function () {
+            throw new \RuntimeException('fallo simulado al crear la tarjeta');
+        });
+
+        try {
+            app(TarjetaRegaloService::class)->emitir($this->cliente->fresh(), 40);
+            $this->fail('La emisión debió fallar.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('fallo simulado al crear la tarjeta', $e->getMessage());
+        }
+
+        $this->assertSame(100, (int) $this->cliente->fresh()->puntos_acumulados);
+        $this->assertSame(0, TarjetaRegalo::count());
+        $this->assertSame(0, HistorialPunto::where('tipo_operacion', 'canje')->count());
     }
 }

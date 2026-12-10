@@ -217,9 +217,17 @@ class ComandaService
                     ->exists();
 
                 if (! $yaAcumulado) {
+                    // La porción pagada con tarjeta de regalo no genera puntos:
+                    // la tarjeta se compró con puntos y sería cashback reciclado.
+                    $pagadoConTarjeta = (float) $comanda->pagos()
+                        ->whereNotNull('tarjeta_regalo_id')
+                        ->sum('monto_usd');
+
+                    $basePuntos = round(max(0, (float) $comanda->total_usd - $pagadoConTarjeta), 2);
+
                     app(PuntosService::class)->acumularPuntos(
                         $cliente,
-                        (float) $comanda->total_usd,
+                        $basePuntos,
                         $comanda,
                         'Compra #'.$comanda->numero_correlativo_diario
                     );
