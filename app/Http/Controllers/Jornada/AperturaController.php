@@ -22,12 +22,17 @@ class AperturaController extends Controller
             'monto_inicial' => 'required|numeric',
         ]);
 
+        if (Jornada::where('estado', 'abierta')->exists()) {
+            return back()->withErrors(['jornada' => 'Ya hay una jornada abierta.']);
+        }
+
         Jornada::create([
             'usuario_apertura_id' => auth()->id(),
             'fecha_apertura' => now(),
             'tasa_bcv_apertura' => $request->tasa_bcv,
             'monto_inicial' => $request->monto_inicial,
             'estado' => 'abierta',
+            'ultimo_numero_comanda' => 0,
         ]);
 
         return redirect()->route('dashboard');

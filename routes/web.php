@@ -186,6 +186,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permiso:cierre_jornada')->group(function () {
         Route::get('/jornada/cierre', [CierreController::class, 'show'])->name('jornada.cierre');
+        Route::get('/jornada/cierre/resumen', [CierreController::class, 'resumen'])->name('jornada.cierre.resumen');
         Route::post('/jornada/cerrar', [CierreController::class, 'cerrar'])->name('jornada.cerrar');
     });
 

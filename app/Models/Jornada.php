@@ -23,7 +23,7 @@ class Jornada extends Model
         'ultimo_numero_comanda',
     ];
 
-    protected $casts = ['fecha_apertura' => 'datetime', 'fecha_cierre' => 'datetime', 'estado' => 'string', 'ultimo_numero_comanda' => 'integer'];
+    protected $casts = ['fecha_apertura' => 'datetime', 'fecha_cierre' => 'datetime', 'estado' => 'string', 'ultimo_numero_comanda' => 'integer', 'resumen_cierre_json' => 'array'];
 
     public function usuarioApertura()
     {
