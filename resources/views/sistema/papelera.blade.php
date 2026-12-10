@@ -31,6 +31,13 @@
             <tr><td colspan="4" class="text-center text-muted py-3">Cargando…</td></tr>
         </tbody>
     </table>
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <small class="text-muted" id="papeleraInfo"></small>
+        <div>
+            <button type="button" class="btn-cancel" id="papeleraAnterior">Anterior</button>
+            <button type="button" class="btn-cancel" id="papeleraSiguiente">Siguiente</button>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -38,18 +45,38 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     let tipoActual = '{{ array_key_first($tipos) }}';
+    let pagina = 1;
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const info = document.getElementById('papeleraInfo');
+    const btnAnterior = document.getElementById('papeleraAnterior');
+    const btnSiguiente = document.getElementById('papeleraSiguiente');
 
-    async function cargar(tipo) {
+    async function cargar(tipo, numeroPagina) {
         tipoActual = tipo;
+        pagina = numeroPagina || 1;
+
         const body = document.getElementById('papeleraBody');
         body.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Cargando…</td></tr>';
 
-        const res = await fetch('{{ url('/sistema/papelera') }}/' + tipo, {headers: {'Accept': 'application/json'}});
+        const res = await fetch('{{ url('/sistema/papelera') }}/' + tipo + '?page=' + pagina, {headers: {'Accept': 'application/json'}});
         const data = await res.json();
 
         if (!res.ok || !data.success) {
             body.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-3">No se pudo cargar la papelera.</td></tr>';
+            info.textContent = '';
+            btnAnterior.disabled = btnSiguiente.disabled = true;
+            return;
+        }
+
+        const meta = data.meta || {};
+        info.textContent = meta.total
+            ? `Mostrando ${meta.from}–${meta.to} de ${meta.total}`
+            : '';
+        btnAnterior.disabled = !meta.current_page || meta.current_page <= 1;
+        btnSiguiente.disabled = !meta.last_page || meta.current_page >= meta.last_page;
+
+        if (!data.data.length && meta.total && meta.current_page > meta.last_page) {
+            cargar(tipo, meta.last_page);
             return;
         }
 
@@ -76,8 +103,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.querySelectorAll('[data-tipo]').forEach(function (tab) {
-        tab.addEventListener('shown.bs.tab', function () { cargar(this.dataset.tipo); });
+        tab.addEventListener('shown.bs.tab', function () { cargar(this.dataset.tipo, 1); });
     });
+
+    btnAnterior.addEventListener('click', function () { cargar(tipoActual, pagina - 1); });
+    btnSiguiente.addEventListener('click', function () { cargar(tipoActual, pagina + 1); });
 
     document.getElementById('papeleraBody').addEventListener('click', async function (e) {
         const restaurar = e.target.closest('.btn-restaurar');
@@ -90,7 +120,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const body = await res.json();
             showToast(body.message || (res.ok ? 'Restaurado' : 'No se pudo restaurar'), res.ok ? 'success' : 'error');
-            if (res.ok) cargar(tipoActual);
+            if (res.ok) cargar(tipoActual, pagina);
         }
 
         if (purgar) {
@@ -111,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const body = await res.json();
             showToast(body.message || (res.ok ? 'Eliminado' : 'No se pudo eliminar'), res.ok ? 'success' : 'error');
-            if (res.ok) cargar(tipoActual);
+            if (res.ok) cargar(tipoActual, pagina);
         }
     });
 

@@ -207,4 +207,211 @@ class PapeleraTest extends TestCase
         $this->actingAs($usuario)->get('/sistema/papelera')->assertStatus(403);
         $this->actingAs($usuario)->getJson('/sistema/papelera/productos')->assertStatus(403);
     }
+
+    private function crearComandaDe(Producto $producto, Cliente $cliente, float $total = 10): Comanda
+    {
+        $jornada = Jornada::create([
+            'usuario_apertura_id' => $this->user->id,
+            'fecha_apertura' => now(),
+            'tasa_bcv_apertura' => 100,
+            'monto_inicial' => 0,
+            'estado' => 'abierta',
+        ]);
+
+        return Comanda::create([
+            'jornada_id' => $jornada->id,
+            'usuario_id' => $this->user->id,
+            'cliente_id' => $cliente->id,
+            'numero_correlativo_diario' => 1,
+            'estado_comanda' => 'cerrada',
+            'tasa_bcv_aplicada' => 100,
+            'total_usd' => $total,
+            'fecha_creacion' => now(),
+        ]);
+    }
+
+    public function test_purgar_producto_con_ventas_se_bloquea(): void
+    {
+        $producto = Producto::create([
+            'nombre' => 'Jugo Natural',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 1.75,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $cliente = Cliente::create(['nombre' => 'Ana', 'telefono' => '0412']);
+        $comanda = $this->crearComandaDe($producto, $cliente);
+        $comanda->comandaDetalles()->create([
+            'producto_id' => $producto->id,
+            'cantidad' => 1,
+            'precio_unitario_usd' => 1.75,
+            'tipo_entrega' => 'llevar',
+        ]);
+
+        $producto->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/productos/'.$producto->id)
+            ->assertStatus(409)
+            ->assertJsonPath('success', false);
+
+        $this->assertSoftDeleted('productos', ['id' => $producto->id]);
+    }
+
+    public function test_purgar_producto_componente_de_combo_se_bloquea(): void
+    {
+        $componente = Producto::create([
+            'nombre' => 'Carne',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 4,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $combo = Producto::create([
+            'nombre' => 'Combo Carne',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 5,
+            'es_combo' => true,
+            'activo' => true,
+        ]);
+        $combo->comboDetalles()->create(['componente_producto_id' => $componente->id, 'cantidad' => 1]);
+
+        $componente->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/productos/'.$componente->id)
+            ->assertStatus(409);
+
+        $this->assertSoftDeleted('productos', ['id' => $componente->id]);
+    }
+
+    public function test_purgar_cliente_con_creditos_se_bloquea(): void
+    {
+        $producto = Producto::create([
+            'nombre' => 'Hamburguesa',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 10,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $cliente = Cliente::create(['nombre' => 'Ana', 'telefono' => '0412']);
+        $comanda = $this->crearComandaDe($producto, $cliente);
+        Credito::create([
+            'comanda_id' => $comanda->id,
+            'cliente_id' => $cliente->id,
+            'monto_total_usd' => 10,
+            'saldo_pendiente_usd' => 10,
+            'estado' => 'pendiente',
+            'fecha_emision' => now(),
+        ]);
+
+        $cliente->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/clientes/'.$cliente->id)
+            ->assertStatus(409);
+
+        $this->assertSoftDeleted('clientes', ['id' => $cliente->id]);
+    }
+
+    public function test_purgar_materia_prima_con_movimientos_se_bloquea(): void
+    {
+        $mp = MateriaPrima::create([
+            'nombre' => 'Carne',
+            'unidad_medida' => 'kg',
+            'stock_actual' => 10,
+            'stock_minimo' => 2,
+            'costo_unitario_usd' => 3,
+        ]);
+        $mp->movimientosInventario()->create([
+            'fecha_movimiento' => now(),
+            'costo_unitario' => 3,
+            'cantidad_movimiento' => 1,
+            'tipo_movimiento' => 'merma',
+        ]);
+
+        $mp->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/materias-primas/'.$mp->id)
+            ->assertStatus(409);
+
+        $this->assertSoftDeleted('materias_primas', ['id' => $mp->id]);
+    }
+
+    public function test_purgar_receta_referenciada_se_bloquea(): void
+    {
+        $receta = Receta::create(['nombre' => 'Masa', 'costo_total_usd' => 1]);
+        Producto::create([
+            'receta_id' => $receta->id,
+            'nombre' => 'Hamburguesa',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 5,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+
+        $receta->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/recetas/'.$receta->id)
+            ->assertStatus(409);
+
+        $this->assertSoftDeleted('recetas', ['id' => $receta->id]);
+    }
+
+    public function test_purgar_producto_sin_uso_lo_elimina_definitivamente(): void
+    {
+        $producto = Producto::create([
+            'nombre' => 'Jugo Natural',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 1.75,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $producto->delete();
+
+        $this->actingAs($this->user)
+            ->deleteJson('/sistema/papelera/productos/'.$producto->id)
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('productos', ['id' => $producto->id]);
+    }
+
+    public function test_compras_y_mermas_ya_no_estan_en_la_papelera(): void
+    {
+        $this->actingAs($this->user)
+            ->getJson('/sistema/papelera/compras')
+            ->assertStatus(404);
+
+        $this->actingAs($this->user)
+            ->getJson('/sistema/papelera/mermas')
+            ->assertStatus(404);
+    }
+
+    public function test_papelera_pagina_los_registros(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $producto = Producto::create([
+                'nombre' => 'Producto '.$i,
+                'tipo_precio' => 'definido',
+                'precio_usd' => 1,
+                'es_combo' => false,
+                'activo' => true,
+            ]);
+            $producto->delete();
+        }
+
+        $this->actingAs($this->user)
+            ->getJson('/sistema/papelera/productos?page=1')
+            ->assertStatus(200)
+            ->assertJsonCount(25, 'data')
+            ->assertJsonPath('meta.total', 30)
+            ->assertJsonPath('meta.last_page', 2);
+
+        $this->actingAs($this->user)
+            ->getJson('/sistema/papelera/productos?page=2')
+            ->assertStatus(200)
+            ->assertJsonCount(5, 'data');
+    }
 }

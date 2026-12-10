@@ -10,6 +10,7 @@ use App\Models\Receta;
 use App\Models\RecetaDetalle;
 use App\Models\Role;
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -142,16 +143,15 @@ class CompraCrudTest extends TestCase
             ->assertJsonFragment(['materia_prima' => 'Harina']);
     }
 
-    public function test_eliminar_compra_es_borrado_logico(): void
+    public function test_las_compras_no_usan_borrado_logico(): void
     {
-        $mp = $this->crearMateriaPrima();
+        $this->assertNotContains(
+            SoftDeletes::class,
+            class_uses_recursive(Compra::class)
+        );
 
         $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
-        CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
-        $compra->delete();
-
-        $this->assertSoftDeleted('compras', ['id' => $compra->id]);
-        $this->assertDatabaseHas('compra_detalles', ['compra_id' => $compra->id]);
+        $this->assertDatabaseHas('compras', ['id' => $compra->id, 'deleted_at' => null]);
     }
 }
