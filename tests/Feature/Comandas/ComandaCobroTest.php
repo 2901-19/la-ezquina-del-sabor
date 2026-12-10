@@ -15,6 +15,7 @@ use App\Models\Receta;
 use App\Models\RecetaDetalle;
 use App\Models\Role;
 use App\Models\Usuario;
+use App\Services\PagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -257,5 +258,49 @@ class ComandaCobroTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('recordsTotal', 1)
             ->assertJsonPath('data.0.cliente', 'Mesa 1');
+    }
+
+    public function test_pago_en_efectivo_mayor_al_total_se_registra_por_lo_aplicado(): void
+    {
+        $comanda = $this->crearComanda();
+        $this->entregar($comanda);
+
+        $this->cobrar($comanda, 'efectivo', 20.00)
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', 'cerrada');
+
+        $pago = Pago::where('comanda_id', $comanda->id)->firstOrFail();
+        $this->assertEqualsWithDelta(10.0, (float) $pago->monto_usd, 0.001);
+        $this->assertEqualsWithDelta(0.0, app(PagoService::class)->saldoPendiente($comanda->fresh()), 0.001);
+    }
+
+    public function test_pagos_multiples_no_superan_el_saldo(): void
+    {
+        $comanda = $this->crearComanda();
+        $this->entregar($comanda);
+
+        $this->actingAs($this->user)->postJson("/comandas/{$comanda->id}/cobrar", [
+            'pagos' => [
+                ['metodo_pago' => 'efectivo', 'monto_usd' => 8.00],
+                ['metodo_pago' => 'transferencia', 'monto_usd' => 8.00],
+            ],
+        ])->assertStatus(200)->assertJsonPath('data.estado', 'cerrada');
+
+        $pagos = Pago::where('comanda_id', $comanda->id)->orderBy('id')->get();
+        $this->assertEqualsWithDelta(8.0, (float) $pagos[0]->monto_usd, 0.001);
+        $this->assertEqualsWithDelta(2.0, (float) $pagos[1]->monto_usd, 0.001);
+    }
+
+    public function test_credito_mayor_al_saldo_es_rechazado(): void
+    {
+        $comanda = $this->crearComanda(true);
+        $this->entregar($comanda);
+
+        $this->cobrar($comanda, 'credito', 100.00)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('pagos');
+
+        $this->assertSame(0, Pago::where('comanda_id', $comanda->id)->count());
+        $this->assertSame(0, Credito::where('comanda_id', $comanda->id)->count());
     }
 }

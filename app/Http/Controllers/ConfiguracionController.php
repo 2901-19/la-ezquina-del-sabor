@@ -28,8 +28,16 @@ class ConfiguracionController extends Controller
             'impresora_nombre' => 'nullable|string|max:100',
             'regla_puntos' => 'required|integer|min:0',
             'puntos_valor_usd' => 'required|numeric|min:0',
-            'params_precios' => 'nullable|json',
+            'margen_default' => 'required|numeric|min:0|max:100',
         ]);
+
+        // El margen se guarda dentro del JSON de parámetros para conservar el
+        // formato que lee PrecioService.
+        Configuracion::guardar('params_precios', json_encode([
+            'margen_default' => (float) $validated['margen_default'],
+        ]));
+
+        unset($validated['margen_default']);
 
         $tasaAnterior = Configuracion::obtener('tasa_bcv');
 

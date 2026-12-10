@@ -154,7 +154,7 @@ class AuditoriaTest extends TestCase
             'impresora_nombre' => '',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,
-            'params_precios' => '{"margen_default":30}',
+            'margen_default' => 30,
         ])->assertStatus(200);
 
         $this->assertDatabaseHas('auditoria', ['accion' => 'actualizar_configuracion']);

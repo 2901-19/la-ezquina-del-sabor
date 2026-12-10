@@ -87,9 +87,9 @@
         <div class="panel-body">
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand">Margen de ganancia default (%)</label>
-                <input type="number" name="params_precios" class="form-control input-brand"
+                <input type="number" name="margen_default" class="form-control input-brand"
                     value="{{ isset($configs['params_precios']) ? json_decode($configs['params_precios'], true)['margen_default'] ?? 30 : 30 }}"
-                    min="0" max="100">
+                    min="0" max="100" step="0.01" required>
             </div>
         </div>
     </div>

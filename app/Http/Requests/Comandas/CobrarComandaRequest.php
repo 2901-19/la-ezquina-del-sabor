@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Comandas;
 
 use App\Models\Comanda;
+use App\Services\PagoService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -39,6 +40,17 @@ class CobrarComandaRequest extends FormRequest
                 $validator->errors()->add(
                     'pagos',
                     'Para vender a crédito la comanda debe tener un cliente registrado.'
+                );
+            }
+
+            $montoCredito = round((float) collect($this->input('pagos', []))
+                ->filter(fn ($pago) => ($pago['metodo_pago'] ?? null) === 'credito')
+                ->sum(fn ($pago) => (float) ($pago['monto_usd'] ?? 0)), 2);
+
+            if ($montoCredito > 0 && $montoCredito > app(PagoService::class)->saldoPendiente($comanda)) {
+                $validator->errors()->add(
+                    'pagos',
+                    'El monto a crédito no puede superar el saldo pendiente de la comanda.'
                 );
             }
         });

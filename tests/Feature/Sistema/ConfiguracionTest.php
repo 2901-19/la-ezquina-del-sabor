@@ -113,11 +113,24 @@ class ConfiguracionTest extends TestCase
             'impresora_nombre' => 'EPSON TM-T20',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,
-            'params_precios' => '{"margen_default":40}',
+            'margen_default' => 40,
         ])->assertStatus(200);
 
         $this->assertSame('950', Configuracion::obtener('tasa_bcv'));
+        $this->assertEqualsWithDelta(40.0, json_decode(Configuracion::obtener('params_precios'), true)['margen_default'], 0.001);
         $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
+    }
+
+    public function test_actualizar_configuracion_rechaza_margen_fuera_de_rango(): void
+    {
+        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
+            'tasa_bcv' => 950,
+            'nombre_negocio' => 'La Esquina del Sabor',
+            'impresora_activa' => '1',
+            'regla_puntos' => 1,
+            'puntos_valor_usd' => 0.1,
+            'margen_default' => 150,
+        ])->assertStatus(422)->assertJsonValidationErrors('margen_default');
     }
 
     public function test_ticket_de_prueba_requiere_permiso(): void

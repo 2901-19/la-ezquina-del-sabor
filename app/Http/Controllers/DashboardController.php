@@ -13,11 +13,11 @@ class DashboardController extends Controller
     {
         $hoy = now()->startOfDay();
 
-        $ventasHoy = Comanda::whereDate('created_at', '>=', $hoy)
-            ->where('estado_comanda', '!=', 'anulada')
+        $ventasHoy = Comanda::whereDate('fecha_creacion', '>=', $hoy)
+            ->where('estado_comanda', 'cerrada')
             ->sum('total_usd');
 
-        $pedidosHoy = Comanda::whereDate('created_at', '>=', $hoy)
+        $pedidosHoy = Comanda::whereDate('fecha_creacion', '>=', $hoy)
             ->where('estado_comanda', '!=', 'anulada')
             ->count();
 

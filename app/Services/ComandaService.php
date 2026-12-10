@@ -173,18 +173,32 @@ class ComandaService
             app(StockService::class)->descontarPorComanda($comanda);
 
             // Tarjetas de regalo: se redime el saldo y el pago se registra por
-            // el monto realmente cubierto.
-            $pagos = collect($pagos)->map(function (array $pago) {
-                if (empty($pago['tarjeta_regalo_id'])) {
-                    return $pago;
+            // el monto realmente cubierto. Ningún pago puede superar el saldo
+            // pendiente: se guarda lo aplicado y el cambio queda en la UI.
+            $saldoRestante = $saldo;
+
+            $pagos = collect($pagos)->map(function (array $pago) use (&$saldoRestante) {
+                $monto = round((float) $pago['monto_usd'], 2);
+
+                if (! empty($pago['tarjeta_regalo_id'])) {
+                    $tarjeta = TarjetaRegalo::whereKey($pago['tarjeta_regalo_id'])
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $monto = app(TarjetaRegaloService::class)
+                        ->redimir($tarjeta, min($monto, $saldoRestante));
                 }
 
-                $tarjeta = TarjetaRegalo::whereKey($pago['tarjeta_regalo_id'])
-                    ->lockForUpdate()
-                    ->firstOrFail();
+                $aplicado = round(min($monto, $saldoRestante), 2);
 
-                $pago['monto_usd'] = app(TarjetaRegaloService::class)
-                    ->redimir($tarjeta, (float) $pago['monto_usd']);
+                if ($aplicado <= 0) {
+                    throw ValidationException::withMessages([
+                        'pagos' => 'Los pagos superan el saldo pendiente de la comanda.',
+                    ]);
+                }
+
+                $pago['monto_usd'] = $aplicado;
+                $saldoRestante = round($saldoRestante - $aplicado, 2);
 
                 return $pago;
             })->all();

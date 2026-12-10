@@ -138,7 +138,7 @@ class InventarioInteligenteTest extends TestCase
             'impresora_nombre' => '',
             'regla_puntos' => 10,
             'puntos_valor_usd' => 0.1,
-            'params_precios' => json_encode(['margen_default' => 30]),
+            'margen_default' => 30,
         ])->assertStatus(200)->assertJsonPath('data.tasa_actualizada', true);
 
         $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
