@@ -33,7 +33,7 @@ automatizados de `tests/`. Todos los casos corren con PostgreSQL.
 | FR | Caso automatizado |
 | --- | --- |
 | FR-016 CRUD de productos | `Feature/Catalogo/ProductoCrudTest` |
-| FR-017 Categorías | Eliminadas del sistema (ver correcciones B3) |
+| FR-017 Categorías | Eliminadas del sistema (commit `1d24786` del plan anterior) |
 | FR-018 Precio indexado al USD | `Feature/Comandas/ComandaCrudTest` |
 | FR-019 Tipo de precio | `Feature/Sistema/ConfiguracionTest` (margen por defecto y margen propio) |
 | FR-020 Combos | `Feature/Catalogo/ComboCrudTest` |

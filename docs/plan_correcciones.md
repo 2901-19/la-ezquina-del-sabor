@@ -262,3 +262,26 @@ fidelización, rendimiento y limpieza), sin regresiones y sin ampliar alcance.
   hay worker en producción, el Job corre con `sync` y el lock evita duplicados.
 - **Fecha canónica**: `fecha_creacion` para el día de negocio; `created_at` se
   conserva como marca técnica pero no se usa para agrupar ventas.
+
+## 9. Trazabilidad de los 18 hallazgos de la auditoría
+
+| # | Hallazgo | Bloque | Evidencia |
+| --- | --- | --- | --- |
+| 1 | Borrar un usuario borraba sus ventas (CASCADE) | B0 | `UsuarioController::cambiarEstado`; `LoginTest`, `UsuarioCrudTest` |
+| 2 | Purgar la papelera borraba historial por CASCADE | B2 | `PapeleraController::motivoNoPurgable`; `PapeleraTest` |
+| 3 | Purgar compras/mermas desincronizaba el stock | B2 | Compras y mermas fuera de la papelera y sin `SoftDeletes`; `CompraCrudTest`, `PapeleraTest` |
+| 4 | Un pago podía superar la venta (efectivo y crédito) | B1 | `ComandaService::cobrar` + `CobrarComandaRequest`; `ComandaCobroTest` |
+| 5 | Editar comanda no descontaba el stock de lo agregado | B3 | `StockService` por línea + reconciliación en `ComandaService::editar`; `ComandaEdicionAnulacionTest` |
+| 6 | Emisión de tarjeta no era atómica | B4 | `TarjetaRegaloService::emitir` con transacción y lock; `FidelizacionTest` |
+| 7 | Un usuario desactivado podía iniciar sesión | B0 | `LoginController` exige `activo`; `LoginTest` |
+| 8 | El rate limit de login estaba definido pero sin usar | B0 | `throttle:login` en la ruta; limitadores muertos eliminados |
+| 9 | Se cerraba la jornada con comandas abiertas / se cobraba en una cerrada | B5 | Guardas en `CierreJornadaService` y `ComandaService`; `CierreJornadaTest`, `ComandaEdicionAnulacionTest` |
+| 10 | La tasa de apertura no se usaba | B5 | `AperturaController` sincroniza `Configuracion['tasa_bcv']`; `CierreJornadaTest` |
+| 11 | El margen por defecto se guardaba mal y nunca aplicaba | B1 | `margen_default` → JSON en `ConfiguracionController`; `ConfiguracionTest` |
+| 12 | El dashboard contaba pedidos impagos como ventas | B1 | `DashboardController` filtra `cerrada`; `DashboardTest` |
+| 13 | Dashboard y reportes usaban fechas distintas | B1 | Ambos usan `fecha_creacion`; `DashboardTest` |
+| 14 | El listado de clientes hacía N+1 | B6 | `withCount`/`withSum`; `ClienteListadoTest` |
+| 15 | Pagar con tarjeta de regalo generaba puntos | B4 | Base de puntos sin tarjeta; `FidelizacionTest` |
+| 16 | El respaldo corría dentro de la petición web | B6 | `GenerarRespaldo` con `Cache::lock`; `BackupTest` |
+| 17 | Código muerto (trait, API de tasa, resumen, rama duplicada, limitadores) | B0/B6 | Eliminado; suite completa |
+| 18 | La papelera mostraba solo 200 registros en silencio | B2 | Paginación con total; `PapeleraTest` |
