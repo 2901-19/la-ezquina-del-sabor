@@ -303,4 +303,16 @@ class ComandaCobroTest extends TestCase
         $this->assertSame(0, Pago::where('comanda_id', $comanda->id)->count());
         $this->assertSame(0, Credito::where('comanda_id', $comanda->id)->count());
     }
+
+    public function test_un_get_a_cobrar_redirige_al_listado_con_el_modal(): void
+    {
+        $comanda = $this->crearComanda();
+
+        $this->actingAs($this->user)
+            ->get("/comandas/{$comanda->id}/cobrar")
+            ->assertRedirect(route('comandas.pedidos', [
+                'comanda' => $comanda->id,
+                'cobrar' => 1,
+            ]));
+    }
 }

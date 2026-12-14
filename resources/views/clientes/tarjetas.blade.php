@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', function () {
         {data: 'cliente_nombre', name: 'cliente_nombre', orderable: false},
         {data: 'valor_usd', name: 'valor_usd', className: 'col-num'},
         {data: 'saldo_usd', name: 'saldo_usd', className: 'col-num'},
-        {data: 'estado', name: 'estado'},
+        {data: 'estado', name: 'estado', render: function (d) { return ({activa: 'Activa', canjeada: 'Canjeada', vencida: 'Vencida'})[d] || d; }},
         {data: 'fecha_emision', name: 'fecha_emision'}
     ]);
 

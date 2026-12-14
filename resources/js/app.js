@@ -22,11 +22,28 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+function renderActivo(valor) {
+    return valor
+        ? '<span class="badge-mov badge-activo">Activo</span>'
+        : '<span class="badge-mov badge-inactivo">Desactivado</span>';
+}
+window.renderActivo = renderActivo;
+
 function showToast(msg, tipo) {
     var map = {success:'success', error:'error', info:'info'};
     Swal.fire({toast:true, position:'top-end', icon:map[tipo], title:msg, showConfirmButton:false, timer:3000});
 }
 window.showToast = showToast;
+
+
+// Bootstrap marca aria-hidden al ocultar el modal; si el foco sigue dentro,
+// Chrome bloquea el cambio y avisa. Se suelta el foco antes de ocultar.
+document.addEventListener('hide.bs.modal', function (event) {
+    var activo = document.activeElement;
+    if (activo && event.target.contains(activo) && typeof activo.blur === 'function') {
+        activo.blur();
+    }
+}, true);
 
 function openModal(modalId) { bootstrap.Modal.getOrCreateInstance(document.getElementById(modalId)).show(); }
 window.openModal = openModal;

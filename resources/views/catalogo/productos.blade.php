@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initDataTable('tablaProductos', '{{ route("catalogo.productos.data") }}', [
         {data:'nombre',name:'nombre'},
         {data:'tipo_precio',name:'tipo_precio'},{data:'precio_usd',name:'precio_usd'},
-        {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},{data:'activo',name:'activo',searchable:false},
+        {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},{data:'activo',name:'activo',searchable:false,render:function(d){return renderActivo(d);}},
         {data:'acciones',name:'acciones',orderable:false,searchable:false}
     ], { '#filtroEstado': 4 });
 

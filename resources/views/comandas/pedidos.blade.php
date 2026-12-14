@@ -71,7 +71,7 @@
                     <div class="calc-bs accent" id="cobroSaldoBs">Bs 0,00</div>
                 </div>
                 <div class="field">
-                    <label class="label">Método de pago</label>
+                    <label class="label" for="cobroMetodo">Método de pago</label>
                     <select class="select-brand" id="cobroMetodo">
                         <option value="efectivo">Efectivo</option>
                         <option value="punto">Punto de venta</option>
@@ -81,12 +81,12 @@
                     </select>
                 </div>
                 <div class="field" id="cobroTarjetaWrap" style="display:none;">
-                    <label class="label">Código de tarjeta de regalo</label>
+                    <label class="label" for="cobroTarjetaCodigo">Código de tarjeta de regalo</label>
                     <input type="text" class="input-brand" id="cobroTarjetaCodigo" placeholder="TRG-…" autocomplete="off">
                     <p class="help-text" id="cobroTarjetaInfo"></p>
                 </div>
                 <div class="field">
-                    <label class="label">Monto recibido (USD)</label>
+                    <label class="label" for="cobroMonto">Monto recibido (USD)</label>
                     <div class="input-money">
                         <span class="pre">$</span>
                         <input type="number" class="input-brand padx" id="cobroMonto" step="0.01" min="0.01">
@@ -114,7 +114,7 @@
             </div>
             <div class="modal-body">
                 <div class="field mb-3">
-                    <label class="label">Notas generales</label>
+                    <label class="label" for="editarNotas">Notas generales</label>
                     <textarea id="editarNotas" class="textarea-brand" rows="2" maxlength="500"></textarea>
                 </div>
                 <table class="table table-sm align-middle">
@@ -130,7 +130,7 @@
                     <tbody id="editarLineasBody"></tbody>
                 </table>
                 <div class="filter-selects">
-                    <select id="editarProductoNuevo" class="select-brand">
+                    <select id="editarProductoNuevo" class="select-brand" aria-label="Agregar producto">
                         <option value="">Agregar producto…</option>
                         @foreach ($productos as $producto)
                             <option value="{{ $producto->id }}" data-precio="{{ $producto->precio_usd }}">

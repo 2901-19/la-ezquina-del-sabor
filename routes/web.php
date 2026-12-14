@@ -166,6 +166,13 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permiso:cobrar')->group(function () {
         Route::post('/comandas/{comanda}/cobrar', [ComandaController::class, 'cobrar'])->name('comandas.cobrar');
+
+        // Enlaces viejos o marcadores que abren el cobro por GET: se lleva al
+        // listado que abre el modal en vez de responder 405.
+        Route::get('/comandas/{comanda}/cobrar', fn ($comanda) => redirect()->route('comandas.pedidos', [
+            'comanda' => $comanda,
+            'cobrar' => 1,
+        ]))->name('comandas.cobrar.get');
     });
 
     Route::middleware('permiso:marcar_entrega')->group(function () {

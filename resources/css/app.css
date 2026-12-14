@@ -204,7 +204,18 @@ a { color: inherit; text-decoration: none; }
 .topbar-left { display: flex; align-items: center; gap: 12px; }
 .topbar-date { font-size: 13.5px; color: var(--fg-2); }
 .topbar-date strong { color: var(--fg); font-weight: 600; }
-.topbar-right { display: flex; align-items: center; gap: 10px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.topbar-right > * { flex: 0 0 auto; }
+.topbar .btn-ghost-brand,
+.topbar .btn-primary-brand {
+  padding: 6px 11px;
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.topbar .btn-ghost-brand i,
+.topbar .btn-primary-brand i { font-size: 13px; }
 .topbar-titles { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; padding: 0 10px; }
 .topbar-title { font-size: 16px; font-weight: 700; color: var(--fg); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .module-tabs { display: flex; align-items: flex-end; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--surface); min-height: 44px; }
@@ -234,7 +245,7 @@ a { color: inherit; text-decoration: none; }
 .btn-tasa:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .btn-tasa i { font-size: 12px; }
 
-.work-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; }
+.work-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
 .work-status .dot { width: 8px; height: 8px; border-radius: 50%; }
 .work-status.open { color: var(--success); background: var(--success-soft); }
 .work-status.open .dot { background: var(--success); }
@@ -391,7 +402,8 @@ a { color: inherit; text-decoration: none; }
   border-radius: 999px; padding: 4px 10px;
   display: inline-flex; align-items: center; gap: 5px;
 }
-.badge-entrada { background: var(--success-soft); color: var(--success); }
+.badge-entrada, .badge-activo { background: var(--success-soft); color: var(--success); }
+.badge-inactivo { background: var(--surface-sunken); color: var(--muted); }
 .badge-salida { background: var(--info-soft); color: var(--info); }
 .badge-merma { background: var(--danger-soft); color: var(--danger); }
 
