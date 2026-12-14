@@ -138,7 +138,7 @@ class ComandaEdicionAnulacionTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_editar_permite_agregar_a_comanda_cerrada_y_la_reabre(): void
+    public function test_editar_comanda_cerrada_es_rechazado(): void
     {
         $comanda = $this->crearComanda(1);
         $comanda->comandaDetalles()->update(['entregado' => true]);
@@ -150,9 +150,11 @@ class ComandaEdicionAnulacionTest extends TestCase
         $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'];
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])
-            ->assertStatus(200)
-            ->assertJsonPath('data.estado', 'cobrar')
-            ->assertJsonPath('data.total_usd', 20);
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('comanda');
+
+        $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
+        $this->assertSame(1, $comanda->fresh()->comandaDetalles()->count());
     }
 
     public function test_editar_bloquea_un_total_menor_a_lo_pagado(): void

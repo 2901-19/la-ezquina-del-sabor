@@ -49,9 +49,12 @@ class ComandaController extends Controller
 
     public function data(Request $request)
     {
+        // El select va antes del withSum: select() reemplaza las columnas y
+        // descartaría la subconsulta del total pagado.
         $comandas = Comanda::with('cliente')
-            ->orderByDesc('fecha_creacion')
-            ->select('id', 'numero_correlativo_diario', 'cliente_id', 'nombre_cliente_temporal', 'estado_comanda', 'total_usd', 'total_ve', 'fecha_creacion');
+            ->select('id', 'numero_correlativo_diario', 'cliente_id', 'nombre_cliente_temporal', 'estado_comanda', 'total_usd', 'total_ve', 'fecha_creacion')
+            ->withSum('pagos', 'monto_usd')
+            ->orderByDesc('fecha_creacion');
 
         if ($request->filled('estado')) {
             $comandas->where('estado_comanda', $request->string('estado'));
@@ -84,11 +87,13 @@ class ComandaController extends Controller
                     $acciones .= '<button class="icon-btn" data-act="entregar-comanda" data-id="'.$comanda->id.'" title="Entregar"><i class="bi bi-check2-square"></i></button>';
                 }
 
-                if (auth()->user()?->can('permiso', 'cobrar') && ! in_array($comanda->estado_comanda, ['cerrada', 'anulada'], true)) {
+                $saldoPendiente = round((float) $comanda->total_usd - (float) $comanda->pagos_sum_monto_usd, 2);
+
+                if (auth()->user()?->can('permiso', 'cobrar') && $comanda->estado_comanda !== 'anulada' && $saldoPendiente > 0.004) {
                     $acciones .= '<button class="icon-btn" data-act="cobrar-comanda" data-id="'.$comanda->id.'" title="Cobrar"><i class="bi bi-cash-coin"></i></button>';
                 }
 
-                if (auth()->user()?->can('permiso', 'editar_comanda') && $comanda->estado_comanda !== 'anulada') {
+                if (auth()->user()?->can('permiso', 'editar_comanda') && ! in_array($comanda->estado_comanda, ['cerrada', 'anulada'], true)) {
                     $acciones .= '<button class="icon-btn" data-act="editar-comanda" data-id="'.$comanda->id.'" title="Editar"><i class="bi bi-pencil"></i></button>';
                 }
 

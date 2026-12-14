@@ -156,12 +156,6 @@ class ComandaService
         return DB::transaction(function () use ($comanda, $pagos) {
             $comanda = Comanda::whereKey($comanda->id)->lockForUpdate()->firstOrFail();
 
-            if ($comanda->estado_comanda === 'cerrada') {
-                throw ValidationException::withMessages([
-                    'comanda' => 'La comanda ya está cerrada.',
-                ]);
-            }
-
             if ($comanda->estado_comanda === 'anulada') {
                 throw ValidationException::withMessages([
                     'comanda' => 'La comanda está anulada y no se puede cobrar.',
@@ -261,7 +255,7 @@ class ComandaService
             $saldoRestante = $pagoService->saldoPendiente($comanda->fresh());
 
             $comanda->update([
-                'estado_comanda' => ($todasEntregadas && $saldoRestante <= 0) ? 'cerrada' : 'cobrar',
+                'estado_comanda' => $todasEntregadas ? 'cerrada' : 'cobrar',
             ]);
 
             $comanda = $comanda->fresh(['comandaDetalles.producto', 'pagos']);
@@ -291,6 +285,12 @@ class ComandaService
             if ($comanda->estado_comanda === 'anulada') {
                 throw ValidationException::withMessages([
                     'comanda' => 'No se puede editar una comanda anulada.',
+                ]);
+            }
+
+            if ($comanda->estado_comanda === 'cerrada') {
+                throw ValidationException::withMessages([
+                    'comanda' => 'La comanda está cerrada: solo se puede ver o imprimir.',
                 ]);
             }
 
@@ -399,10 +399,6 @@ class ComandaService
                 ]);
             }
 
-            if ($comanda->estado_comanda === 'cerrada' && $total > $pagado) {
-                $comanda->update(['estado_comanda' => 'cobrar']);
-            }
-
             $comanda = $comanda->fresh(['comandaDetalles.producto', 'pagos']);
 
             AuditoriaService::registrarAccion('editar_comanda', $comanda, [
@@ -479,16 +475,13 @@ class ComandaService
             ]);
         }
 
-        // FR-013: la comanda cierra cuando todo está entregado y pagado,
-        // sin importar si el cobro ocurrió antes o después de la entrega.
+        // La comanda se cierra cuando todos sus productos fueron entregados.
+        // El cobro es independiente: si queda saldo, todavía se puede cobrar.
         $comanda->refresh();
         $todasEntregadas = ! $comanda->comandaDetalles()->where('entregado', false)->exists();
-        $saldo = app(PagoService::class)->saldoPendiente($comanda);
 
-        if ($todasEntregadas && $saldo <= 0) {
+        if ($todasEntregadas) {
             $comanda->update(['estado_comanda' => 'cerrada']);
-        } elseif ($todasEntregadas) {
-            $comanda->update(['estado_comanda' => 'cobrar']);
         } elseif ($comanda->estado_comanda === 'montar') {
             $comanda->update(['estado_comanda' => 'entrega']);
         }

@@ -15,6 +15,7 @@ use App\Models\Receta;
 use App\Models\RecetaDetalle;
 use App\Models\Role;
 use App\Models\Usuario;
+use App\Services\ComandaService;
 use App\Services\PagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -95,6 +96,13 @@ class ComandaCobroTest extends TestCase
         $comanda->comandaDetalles()->update(['entregado' => true, 'fecha_entrega' => now()]);
     }
 
+    private function entregarPorServicio(Comanda $comanda): void
+    {
+        foreach ($comanda->comandaDetalles()->get() as $linea) {
+            app(ComandaService::class)->marcarLineaEntregada($comanda->fresh(), $linea);
+        }
+    }
+
     private function cobrar(Comanda $comanda, string $metodo = 'efectivo', float $monto = 10.00)
     {
         return $this->actingAs($this->user)->postJson("/comandas/{$comanda->id}/cobrar", [
@@ -116,20 +124,64 @@ class ComandaCobroTest extends TestCase
         $this->assertEqualsWithDelta(8180.0, (float) $pago->monto_ve, 0.001);
     }
 
-    public function test_cobro_parcial_deja_la_comanda_en_cobrar(): void
+    public function test_cobro_parcial_de_comanda_entregada_la_deja_cerrada_con_saldo(): void
     {
         $comanda = $this->crearComanda();
         $this->entregar($comanda);
 
         $this->cobrar($comanda, 'efectivo', 4.00)
             ->assertStatus(200)
-            ->assertJsonPath('data.estado', 'cobrar');
+            ->assertJsonPath('data.estado', 'cerrada');
 
         $this->cobrar($comanda, 'transferencia', 6.00)
             ->assertStatus(200)
             ->assertJsonPath('data.estado', 'cerrada');
 
         $this->assertSame(2, Pago::where('comanda_id', $comanda->id)->count());
+    }
+
+    public function test_entregar_todos_los_items_cierra_la_comanda_sin_pagar(): void
+    {
+        $comanda = $this->crearComanda();
+        $this->entregarPorServicio($comanda);
+
+        $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
+        $this->assertSame(0, Pago::where('comanda_id', $comanda->id)->count());
+    }
+
+    public function test_cobrar_comanda_cerrada_con_saldo_pendiente(): void
+    {
+        $comanda = $this->crearComanda();
+        $this->entregarPorServicio($comanda);
+
+        $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
+
+        $this->cobrar($comanda)
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', 'cerrada');
+
+        $this->assertEqualsWithDelta(0.0, app(PagoService::class)->saldoPendiente($comanda->fresh()), 0.001);
+    }
+
+    public function test_acciones_del_listado_siguen_el_saldo_y_el_estado(): void
+    {
+        $comanda = $this->crearComanda();
+
+        $acciones = fn () => (string) $this->actingAs($this->user)
+            ->getJson('/comandas/data')
+            ->assertStatus(200)
+            ->json('data.0.acciones');
+
+        $this->assertStringContainsString('cobrar-comanda', $acciones());
+        $this->assertStringContainsString('editar-comanda', $acciones());
+
+        $this->cobrar($comanda)->assertStatus(200);
+        $this->assertStringNotContainsString('cobrar-comanda', $acciones());
+        $this->assertStringContainsString('editar-comanda', $acciones());
+
+        $this->entregarPorServicio($comanda);
+        $this->assertStringNotContainsString('cobrar-comanda', $acciones());
+        $this->assertStringNotContainsString('editar-comanda', $acciones());
     }
 
     public function test_cobrar_sin_entregar_no_cierra_la_comanda(): void
@@ -143,7 +195,7 @@ class ComandaCobroTest extends TestCase
         $this->assertSame('cobrar', $comanda->fresh()->estado_comanda);
     }
 
-    public function test_no_cobra_una_comanda_cerrada(): void
+    public function test_no_cobra_una_comanda_sin_saldo(): void
     {
         $comanda = $this->crearComanda();
         $this->entregar($comanda);
@@ -151,7 +203,7 @@ class ComandaCobroTest extends TestCase
 
         $this->cobrar($comanda)
             ->assertStatus(422)
-            ->assertJsonValidationErrors('comanda');
+            ->assertJsonValidationErrors('pagos');
     }
 
     public function test_credito_requiere_cliente_registrado(): void

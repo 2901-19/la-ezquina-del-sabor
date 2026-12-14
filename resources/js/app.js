@@ -434,8 +434,8 @@ function renderComanda(c) {
     var notas = c.notas_generales || '';
 
     var items = '';
-    if (c.comandaDetalles && c.comandaDetalles.length) {
-        c.comandaDetalles.forEach(function(d, i) {
+    if (c.comanda_detalles && c.comanda_detalles.length) {
+        c.comanda_detalles.forEach(function(d, i) {
             var sub = (d.cantidad * d.precio_unitario_usd).toFixed(2);
             var tipoMap = { comer_aqui: 'Aquí', llevar: 'Llevar', delivery: 'Delivery' };
             var tipo = tipoMap[d.tipo_entrega] || d.tipo_entrega;

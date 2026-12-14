@@ -241,6 +241,8 @@ document.addEventListener('click', async function (evento) {
         const r = await postEntrega(ENTREGA_LINEA_URL(entregarLinea.dataset.comanda, entregarLinea.dataset.entregarLinea));
         if (!r.ok || !r.body.success) {
             showToast((r.body && r.body.message) || 'No se pudo entregar', 'error');
+        } else {
+            $('#tablaComandas').DataTable().ajax.reload(null, false);
         }
         cargarEntrega(entregarLinea.dataset.comanda);
         return;
@@ -321,6 +323,11 @@ function abrirCobro(id) {
             const pagado = (comanda.pagos || []).reduce(function (total, pago) { return total + Number(pago.monto_usd); }, 0);
             const total = Number(comanda.total_usd);
             const saldo = Math.max(0, total - pagado);
+
+            if (saldo <= 0) {
+                showToast('La comanda no tiene saldo pendiente.', 'info');
+                return;
+            }
 
             cobroComanda = { id: comanda.id, saldo: saldo, tasa: Number(comanda.tasa_bcv_aplicada) };
 
@@ -461,7 +468,7 @@ async function abrirEdicion(id) {
 
     const body = document.getElementById('editarLineasBody');
     body.innerHTML = '';
-    (comanda.comandaDetalles || []).forEach(pintarLineaEdicion);
+    (comanda.comanda_detalles || []).forEach(pintarLineaEdicion);
 
     window.openModal('modalEditarComanda');
 }
