@@ -111,6 +111,37 @@ firewall permita el puerto 8000 (`sudo ufw allow 8000/tcp`).
 4. Comandas: botón de impresora en Pedidos/Cocina (`/comandas/{id}/ticket`).
 5. Ticket de venta: disponible al cerrar la comanda (`/comandas/{id}/ticket/venta`).
 
+### Impresora móvil por Bluetooth
+
+El sistema puede enviar el ticket directo a una impresora **ESC/POS por Bluetooth
+Low Energy** (BLE) sin pasar por el diálogo del navegador.
+
+Requisitos:
+
+- Impresora térmica móvil con protocolo **ESC/POS por BLE** (58 mm u 80 mm).
+  Las impresoras Bluetooth *Classic* (SPP, las que se emparejan como puerto
+  serie) no son accesibles desde el navegador; para esas se usa la impresión
+  del navegador o un puente local.
+- Chrome o Edge en el equipo de caja, con la aplicación abierta en
+  `http://localhost:8000` o por **HTTPS**. Web Bluetooth no funciona sobre
+  `http://192.168.x.x`.
+- Emparejar la impresora por Bluetooth en el sistema operativo no es necesario:
+  la conexión la hace el navegador.
+
+Configuración:
+
+1. **Sistema → Configuración → Impresora**: elegir el ancho del papel
+   (58 mm = 32 caracteres, 80 mm = 42).
+2. En **Impresora Bluetooth**, pulsar **Conectar impresora** y elegir el
+   dispositivo en el diálogo de Chrome (la primera vez).
+3. **Imprimir prueba** debe sacar el ticket de prueba.
+4. Con **Estado = Activada**, al abrir un ticket el sistema intenta imprimir
+   por Bluetooth; si no hay impresora conectada, usa la impresión del navegador.
+
+El navegador recuerda la impresora elegida; al recargar intenta reconectarse.
+El ticket de cocina y el de venta también tienen el botón **Bluetooth** para
+imprimir sin abrir el diálogo del navegador.
+
 ## 5. Respaldos
 
 Manual: **Sistema → Configuración → Descargar respaldo**. La petición encola un

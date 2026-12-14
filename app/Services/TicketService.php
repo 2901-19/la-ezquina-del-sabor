@@ -7,8 +7,21 @@ use App\Models\Configuracion;
 
 class TicketService
 {
-    /** Ancho típico de una impresora térmica de 80 mm en caracteres. */
+    /** Ancho por defecto de una impresora térmica de 80 mm en caracteres. */
     public const ANCHO = 42;
+
+    /**
+     * Columnas según el papel configurado: 58 mm → 32, 80 mm → 42.
+     */
+    public function ancho(): int
+    {
+        return (string) Configuracion::obtener('ancho_papel', '80') === '58' ? 32 : self::ANCHO;
+    }
+
+    public function anchoMm(): int
+    {
+        return $this->ancho() === 32 ? 58 : 80;
+    }
 
     /**
      * @return array{nombre: string, telefono: string, direccion: string}
@@ -29,22 +42,22 @@ class TicketService
     {
         $negocio = $this->datosNegocio();
         $lineas = [
-            str_pad($negocio['nombre'], self::ANCHO, ' ', STR_PAD_BOTH),
+            str_pad($negocio['nombre'], $this->ancho(), ' ', STR_PAD_BOTH),
         ];
 
         if ($negocio['telefono'] !== '') {
-            $lineas[] = str_pad('Telf: '.$negocio['telefono'], self::ANCHO, ' ', STR_PAD_BOTH);
+            $lineas[] = str_pad('Telf: '.$negocio['telefono'], $this->ancho(), ' ', STR_PAD_BOTH);
         }
 
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
         $lineas[] = 'PRUEBA DE IMPRESION';
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
         $lineas[] = 'Fecha: '.now()->format('d/m/Y H:i');
         $lineas[] = 'Impresora: '.((string) Configuracion::obtener('impresora_nombre', 'No configurada') ?: 'No configurada');
-        $lineas[] = 'Ancho: '.self::ANCHO.' caracteres (80 mm)';
-        $lineas[] = str_repeat('-', self::ANCHO);
-        $lineas[] = str_pad('Si lee esto, la impresora funciona', self::ANCHO, ' ', STR_PAD_BOTH);
-        $lineas[] = str_repeat('=', self::ANCHO);
+        $lineas[] = 'Ancho: '.$this->ancho().' caracteres ('.$this->anchoMm().' mm)';
+        $lineas[] = str_repeat('-', $this->ancho());
+        $lineas[] = $this->centrar('Si lee esto, la impresora funciona');
+        $lineas[] = str_repeat('=', $this->ancho());
 
         return implode("\n", $lineas)."\n";
     }
@@ -112,7 +125,7 @@ class TicketService
         $lineas = [];
         $lineas[] = $this->centrar($datos['negocio']['nombre']);
         $lineas[] = $this->centrar('COMANDA DE COCINA');
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
         $lineas[] = 'Comanda #'.str_pad((string) $datos['numero'], 3, '0', STR_PAD_LEFT);
         $lineas[] = 'Fecha: '.$datos['fecha']?->format('d/m/Y H:i');
         $lineas[] = 'Cliente: '.($datos['cliente'] ?: 'Sin cliente');
@@ -125,7 +138,7 @@ class TicketService
             $lineas[] = 'Desc: '.$datos['descripcion'];
         }
 
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
 
         foreach ($datos['lineas'] as $linea) {
             $lineas[] = $linea['cantidad'].'x '.$linea['producto'].' ['.$this->etiquetaEntrega($linea['tipo_entrega']).']';
@@ -136,11 +149,11 @@ class TicketService
         }
 
         if ($datos['notas']) {
-            $lineas[] = str_repeat('-', self::ANCHO);
+            $lineas[] = str_repeat('-', $this->ancho());
             $lineas[] = 'Notas: '.$datos['notas'];
         }
 
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
 
         return implode("\n", $lineas)."\n\n\n";
     }
@@ -162,11 +175,11 @@ class TicketService
             $lineas[] = $this->centrar('Tel: '.$datos['negocio']['telefono']);
         }
 
-        $lineas[] = str_repeat('=', self::ANCHO);
+        $lineas[] = str_repeat('=', $this->ancho());
         $lineas[] = 'Ticket #'.str_pad((string) $datos['numero'], 3, '0', STR_PAD_LEFT);
         $lineas[] = 'Fecha: '.$datos['fecha']?->format('d/m/Y H:i');
         $lineas[] = 'Cliente: '.($datos['cliente'] ?: 'Sin cliente');
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
 
         foreach ($datos['lineas'] as $linea) {
             $izquierda = $linea['cantidad'].'x '.$linea['producto'];
@@ -174,7 +187,7 @@ class TicketService
             $lineas[] = $this->fila($izquierda, $derecha);
         }
 
-        $lineas[] = str_repeat('-', self::ANCHO);
+        $lineas[] = str_repeat('-', $this->ancho());
         $lineas[] = $this->fila('TOTAL USD', '$ '.number_format($datos['total_usd'], 2));
         $lineas[] = $this->fila('TOTAL Bs', number_format($datos['total_ve'], 2, ',', '.'));
         $lineas[] = $this->fila('Tasa', number_format($datos['tasa'], 2, ',', '.'));
@@ -183,7 +196,7 @@ class TicketService
             $lineas[] = $this->fila(strtoupper($pago['metodo']), '$ '.number_format($pago['monto_usd'], 2));
         }
 
-        $lineas[] = str_repeat('=', self::ANCHO);
+        $lineas[] = str_repeat('=', $this->ancho());
         $lineas[] = $this->centrar('¡Gracias por su compra!');
 
         return implode("\n", $lineas)."\n\n\n";
@@ -201,16 +214,18 @@ class TicketService
 
     private function centrar(string $texto): string
     {
-        $texto = mb_substr($texto, 0, self::ANCHO);
-        $espacios = max(0, (int) floor((self::ANCHO - mb_strlen($texto)) / 2));
+        $ancho = $this->ancho();
+        $texto = mb_substr($texto, 0, $ancho);
+        $espacios = max(0, (int) floor(($ancho - mb_strlen($texto)) / 2));
 
         return str_repeat(' ', $espacios).$texto;
     }
 
     private function fila(string $izquierda, string $derecha): string
     {
-        $espacios = max(1, self::ANCHO - mb_strlen($izquierda) - mb_strlen($derecha));
+        $ancho = $this->ancho();
+        $espacios = max(1, $ancho - mb_strlen($izquierda) - mb_strlen($derecha));
 
-        return mb_substr($izquierda, 0, self::ANCHO - mb_strlen($derecha) - 1).str_repeat(' ', $espacios).$derecha;
+        return mb_substr($izquierda, 0, $ancho - mb_strlen($derecha) - 1).str_repeat(' ', $espacios).$derecha;
     }
 }

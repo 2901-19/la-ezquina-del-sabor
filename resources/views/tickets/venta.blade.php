@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <title>Ticket #{{ str_pad((string) $datos['numero'], 3, '0', STR_PAD_LEFT) }}</title>
     <style>
-        @page { size: 80mm auto; margin: 3mm; }
+        @page { size: {{ $anchoMm }}mm auto; margin: 3mm; }
         * { box-sizing: border-box; }
-        body { width: 74mm; margin: 0 auto; font-family: "Courier New", ui-monospace, monospace; font-size: 12px; color: #000; }
+        body { width: {{ $anchoMm - 6 }}mm; margin: 0 auto; font-family: "Courier New", ui-monospace, monospace; font-size: 12px; color: #000; }
         .center { text-align: center; }
         .biz { font-size: 14px; font-weight: 700; text-transform: uppercase; }
         .muted { font-size: 11px; }
@@ -55,10 +55,37 @@
 
     <div class="acciones">
         <button type="button" onclick="window.print()">Imprimir</button>
+        <button type="button" id="btnBluetooth">Bluetooth</button>
     </div>
 
+    @vite('resources/js/impresora.js')
+    <script>
+    document.getElementById('btnBluetooth')?.addEventListener('click', async function () {
+        const url = new URL(window.location.href);
+        url.search = '?formato=texto';
+
+        try {
+            await window.ImpresoraBT.imprimirUrl(url.toString());
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+    </script>
+
     @if ($imprimir)
-        <script>window.addEventListener('load', function () { window.print(); });</script>
+        <script>
+        window.addEventListener('load', async function () {
+            const url = new URL(window.location.href);
+            url.search = '?formato=texto';
+
+            if ({{ $usarBluetooth ? 'true' : 'false' }} && window.ImpresoraBT?.disponible()) {
+                const impreso = await window.ImpresoraBT.autoImprimirUrl(url.toString());
+                if (impreso) return;
+            }
+
+            window.print();
+        });
+        </script>
     @endif
 </body>
 </html>

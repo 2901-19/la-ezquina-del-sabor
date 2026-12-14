@@ -148,4 +148,21 @@ class ConfiguracionTest extends TestCase
             ->get('/sistema/configuracion/ticket-prueba')
             ->assertStatus(403);
     }
+
+    public function test_el_ticket_de_prueba_respeta_el_ancho_de_58_mm(): void
+    {
+        Configuracion::guardar('ancho_papel', '58');
+
+        $ticket = app(TicketService::class);
+
+        $this->assertSame(32, $ticket->ancho());
+        $this->assertSame(58, $ticket->anchoMm());
+
+        $texto = $ticket->textoPrueba();
+        $this->assertStringContainsString('58 mm', $texto);
+
+        foreach (explode("\n", trim($texto)) as $linea) {
+            $this->assertLessThanOrEqual(32, mb_strlen($linea));
+        }
+    }
 }

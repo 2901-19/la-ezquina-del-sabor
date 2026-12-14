@@ -57,12 +57,42 @@
                 <label class="form-label-brand">Nombre de impresora</label>
                 <input type="text" name="impresora_nombre" class="form-control input-brand" value="{{ $configs['impresora_nombre'] ?? '' }}">
             </div>
+            <div style="margin-bottom:16px;">
+                <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
+                <select name="ancho_papel" id="ancho_papel" class="form-select select-brand">
+                    <option value="80" {{ ($configs['ancho_papel'] ?? '80') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
+                    <option value="58" {{ ($configs['ancho_papel'] ?? '80') === '58' ? 'selected' : '' }}>58 mm (32 caracteres)</option>
+                </select>
+            </div>
             <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
                 <i class="bi bi-printer"></i> Probar impresión
             </a>
             <a href="{{ route('sistema.backup') }}" class="btn-cancel" style="margin-left:8px;">
                 <i class="bi bi-download"></i> Descargar respaldo
             </a>
+        </div>
+    </div>
+
+
+    {{-- Impresora Bluetooth --}}
+    <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-head"><div class="panel-title">Impresora Bluetooth</div></div>
+        <div class="panel-body">
+            <p class="help-text" id="btEstado" style="margin-bottom:12px;">Comprobando…</p>
+            <div class="filter-selects">
+                <button type="button" class="btn-primary-brand" id="btConectar">
+                    <i class="bi bi-bluetooth"></i> Conectar impresora
+                </button>
+                <button type="button" class="btn-cancel" id="btProbar">
+                    <i class="bi bi-printer"></i> Imprimir prueba
+                </button>
+                <button type="button" class="btn-cancel" id="btDesconectar">Desconectar</button>
+            </div>
+            <p class="help-text" style="margin-top:12px;">
+                Requiere Chrome o Edge en el equipo de caja, con el sistema abierto en
+                <code>localhost</code> o HTTPS. La impresora debe ser ESC/POS por Bluetooth
+                Low Energy (BLE). Si no hay impresora conectada se usa la impresión del navegador.
+            </p>
         </div>
     </div>
 
@@ -97,3 +127,62 @@
     <button type="submit" class="btn-primary-brand">Guardar configuración</button>
 </form>
 @endsection
+
+@push('scripts')
+@vite('resources/js/impresora.js')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const estadoEl = document.getElementById('btEstado');
+    if (!estadoEl) return;
+
+    const pruebaUrl = '{{ route('sistema.configuracion.ticket-prueba') }}';
+
+    const pintar = function (evento) {
+        const estado = evento?.detail || window.ImpresoraBT.estado();
+
+        if (!estado.disponible) {
+            estadoEl.textContent = 'Web Bluetooth no disponible: usa Chrome o Edge con localhost o HTTPS.';
+            return;
+        }
+
+        if (estado.conectado) {
+            estadoEl.textContent = 'Conectada: ' + (estado.nombre || 'impresora Bluetooth');
+        } else if (estado.nombre) {
+            estadoEl.textContent = 'Guardada: ' + estado.nombre + ' (sin conexión). Pulsa Conectar.';
+        } else {
+            estadoEl.textContent = 'Sin impresora conectada.';
+        }
+    };
+
+    window.addEventListener('impresora:estado', pintar);
+    pintar();
+
+    document.getElementById('btConectar').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+            await window.ImpresoraBT.conectar();
+            showToast('Impresora conectada.', 'success');
+        } catch (error) {
+            showToast(error.message, 'error');
+        } finally {
+            this.disabled = false;
+            pintar();
+        }
+    });
+
+    document.getElementById('btProbar').addEventListener('click', async function () {
+        try {
+            await window.ImpresoraBT.imprimirUrl(pruebaUrl);
+            showToast('Ticket enviado a la impresora.', 'success');
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    });
+
+    document.getElementById('btDesconectar').addEventListener('click', function () {
+        window.ImpresoraBT.desconectar();
+        pintar();
+    });
+});
+</script>
+@endpush
