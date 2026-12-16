@@ -38,28 +38,32 @@ class TicketService
     /**
      * Ticket de prueba para validar la impresora configurada.
      */
-    public function textoPrueba(): string
+    public function documentoPrueba(): DocumentoTicket
     {
         $negocio = $this->datosNegocio();
-        $lineas = [
-            str_pad($negocio['nombre'], $this->ancho(), ' ', STR_PAD_BOTH),
-        ];
+        $documento = (new DocumentoTicket)
+            ->ancho($this->ancho())
+            ->titulo($negocio['nombre']);
 
         if ($negocio['telefono'] !== '') {
-            $lineas[] = str_pad('Telf: '.$negocio['telefono'], $this->ancho(), ' ', STR_PAD_BOTH);
+            $documento->subtitulo('Telf: '.$negocio['telefono']);
         }
 
-        $lineas[] = str_repeat('-', $this->ancho());
-        $lineas[] = 'PRUEBA DE IMPRESION';
-        $lineas[] = str_repeat('-', $this->ancho());
-        $lineas[] = 'Fecha: '.now()->format('d/m/Y H:i');
-        $lineas[] = 'Impresora: '.((string) Configuracion::obtener('impresora_nombre', 'No configurada') ?: 'No configurada');
-        $lineas[] = 'Ancho: '.$this->ancho().' caracteres ('.$this->anchoMm().' mm)';
-        $lineas[] = str_repeat('-', $this->ancho());
-        $lineas[] = $this->centrar('Si lee esto, la impresora funciona');
-        $lineas[] = str_repeat('=', $this->ancho());
+        return $documento
+            ->separador()
+            ->texto('PRUEBA DE IMPRESION')
+            ->separador()
+            ->meta('Fecha', now()->format('d/m/Y H:i'))
+            ->meta('Impresora', (string) Configuracion::obtener('impresora_nombre', '') ?: 'No configurada')
+            ->meta('Ancho', $this->ancho().' caracteres ('.$this->anchoMm().' mm)')
+            ->separador()
+            ->subtitulo('Si lee esto, la impresora funciona')
+            ->separador(true);
+    }
 
-        return implode("\n", $lineas)."\n";
+    public function textoPrueba(): string
+    {
+        return $this->textoDocumento($this->documentoPrueba());
     }
 
     /**
@@ -71,6 +75,7 @@ class TicketService
         $negocio = $this->datosNegocio();
 
         $documento = (new DocumentoTicket)
+            ->ancho($this->ancho())
             ->titulo($negocio['nombre'])
             ->subtitulo('COMANDA DE COCINA')
             ->separador()
@@ -104,6 +109,7 @@ class TicketService
         $negocio = $this->datosNegocio();
 
         $documento = (new DocumentoTicket)
+            ->ancho($this->ancho())
             ->titulo($negocio['nombre'])
             ->meta('Dirección', $negocio['direccion'])
             ->meta('Teléfono', $negocio['telefono'])
@@ -149,15 +155,16 @@ class TicketService
      */
     public function textoDocumento(DocumentoTicket $documento): string
     {
-        $ancho = $this->ancho();
+        $ancho = $documento->papel() ?? $this->ancho();
         $lineas = [];
 
         foreach ($documento->lineas() as $linea) {
             switch ($linea['tipo']) {
+                case 'sello':
                 case 'titulo':
                 case 'subtitulo':
                 case 'destacado':
-                    $lineas[] = $this->centrar((string) $linea['texto']);
+                    $lineas[] = $this->centrar((string) $linea['texto'], $ancho);
                     break;
 
                 case 'numero':
@@ -191,7 +198,7 @@ class TicketService
                     }
 
                     if ($linea['monto'] !== null) {
-                        $lineas[] = $this->fila($texto, (string) $linea['monto']);
+                        $lineas[] = $this->fila($texto, (string) $linea['monto'], $ancho);
                     } else {
                         $lineas = array_merge($lineas, $this->envolver($texto, $ancho));
                     }
@@ -203,7 +210,7 @@ class TicketService
                     break;
 
                 case 'total':
-                    $lineas[] = $this->fila((string) $linea['etiqueta'], (string) $linea['valor']);
+                    $lineas[] = $this->fila((string) $linea['etiqueta'], (string) $linea['valor'], $ancho);
                     break;
 
                 default:
@@ -254,18 +261,18 @@ class TicketService
         return (string) ($detalle->producto?->nombre ?? 'Producto');
     }
 
-    private function centrar(string $texto): string
+    private function centrar(string $texto, ?int $ancho = null): string
     {
-        $ancho = $this->ancho();
+        $ancho ??= $this->ancho();
         $texto = mb_substr($texto, 0, $ancho);
         $espacios = max(0, (int) floor(($ancho - mb_strlen($texto)) / 2));
 
         return str_repeat(' ', $espacios).$texto;
     }
 
-    private function fila(string $izquierda, string $derecha): string
+    private function fila(string $izquierda, string $derecha, ?int $ancho = null): string
     {
-        $ancho = $this->ancho();
+        $ancho ??= $this->ancho();
         $espacios = max(1, $ancho - mb_strlen($izquierda) - mb_strlen($derecha));
 
         return mb_substr($izquierda, 0, $ancho - mb_strlen($derecha) - 1).str_repeat(' ', $espacios).$derecha;

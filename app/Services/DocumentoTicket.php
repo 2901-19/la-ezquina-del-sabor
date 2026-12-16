@@ -14,6 +14,21 @@ final class DocumentoTicket
     /** @var list<array<string, mixed>> */
     private array $lineas = [];
 
+    /** Ancho del papel con el que se construyó (para reimprimir igual). */
+    private ?int $ancho = null;
+
+    public function ancho(int $ancho): self
+    {
+        $this->ancho = $ancho;
+
+        return $this;
+    }
+
+    public function papel(): ?int
+    {
+        return $this->ancho;
+    }
+
     /** Nombre o enunciado principal, centrado y en negrita. */
     public function titulo(string $texto): self
     {
@@ -45,7 +60,7 @@ final class DocumentoTicket
             return $this;
         }
 
-        return $this->agregar('meta', ['etiqueta' => $etiqueta, 'valor' => $valor]);
+        return $this->agregar('meta', ['etiqueta' => $etiqueta, 'valor' => trim($valor)]);
     }
 
     /**
@@ -67,7 +82,7 @@ final class DocumentoTicket
     {
         return $this->agregar('item', [
             'texto' => $texto,
-            'etiqueta' => $etiqueta,
+            'etiqueta' => ($etiqueta !== null && trim($etiqueta) !== '') ? trim($etiqueta) : null,
             'monto' => $monto,
             'nota' => ($nota !== null && trim($nota) !== '') ? trim($nota) : null,
         ]);
@@ -76,7 +91,7 @@ final class DocumentoTicket
     /** Encabezado de bloque (p. ej. `>>> LLEVAR`). */
     public function bloque(string $texto): self
     {
-        return $this->agregar('bloque', ['texto' => $texto]);
+        return $this->agregar('bloque', ['texto' => mb_strtoupper(trim($texto))]);
     }
 
     /** Fila de total con importe a la derecha. */
@@ -106,6 +121,16 @@ final class DocumentoTicket
     }
 
     /**
+     * Sello al inicio del documento (p. ej. `DUPLICADO 21:55`).
+     */
+    public function sello(string $texto): self
+    {
+        array_unshift($this->lineas, ['tipo' => 'sello', 'texto' => mb_strtoupper($texto)]);
+
+        return $this;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function lineas(): array
@@ -116,6 +141,33 @@ final class DocumentoTicket
     public function vacio(): bool
     {
         return $this->lineas === [];
+    }
+
+    /**
+     * Snapshot para guardar en la cola: se reimprime exactamente lo impreso.
+     *
+     * @return array{ancho: int|null, lineas: list<array<string, mixed>>}
+     */
+    public function snapshot(): array
+    {
+        return ['ancho' => $this->ancho, 'lineas' => $this->lineas];
+    }
+
+    /**
+     * @param  array{ancho?: int|null, lineas?: list<array<string, mixed>>}  $datos
+     */
+    public static function desdeSnapshot(array $datos): self
+    {
+        $documento = new self;
+        $documento->ancho = isset($datos['ancho']) ? (int) $datos['ancho'] : null;
+
+        foreach ($datos['lineas'] ?? [] as $linea) {
+            if (is_array($linea) && isset($linea['tipo'])) {
+                $documento->lineas[] = $linea;
+            }
+        }
+
+        return $documento;
     }
 
     /**

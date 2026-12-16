@@ -7,6 +7,7 @@
     .biz { font-size: 14px; font-weight: 700; text-transform: uppercase; }
     .muted { font-size: 11px; }
     .numero { font-size: 18px; font-weight: 700; }
+    .sello { font-size: 14px; font-weight: 700; border: 1px solid #000; padding: 2px; }
     .row { display: flex; justify-content: space-between; gap: 6px; }
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
     hr.fuerte { border-top: 1px solid #000; }

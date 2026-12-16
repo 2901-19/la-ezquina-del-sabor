@@ -4,6 +4,10 @@
 @endphp
 @foreach ($documento->lineas() as $linea)
     @switch($linea['tipo'])
+        @case('sello')
+            <div class="center sello">{{ $linea['texto'] }}</div>
+            @break
+
         @case('titulo')
             <div class="center biz">{{ $linea['texto'] }}</div>
             @break
