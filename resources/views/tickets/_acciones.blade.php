@@ -7,11 +7,9 @@
 @vite('resources/js/impresora.js')
 <script>
 document.getElementById('btnBluetooth')?.addEventListener('click', async function () {
-    const url = new URL(window.location.href);
-    url.search = '?formato=texto';
-
     try {
-        await window.ImpresoraBT.imprimirUrlConectar(url.toString());
+        // imprimirUrlConectar pide `?formato=escpos`: los bytes ya vienen armados.
+        await window.ImpresoraBT.imprimirUrlConectar(window.location.href);
     } catch (error) {
         alert(error.message);
     }
@@ -21,11 +19,8 @@ document.getElementById('btnBluetooth')?.addEventListener('click', async functio
 @if ($imprimir)
     <script>
     window.addEventListener('load', async function () {
-        const url = new URL(window.location.href);
-        url.search = '?formato=texto';
-
         if ({{ $usarBluetooth ? 'true' : 'false' }} && window.ImpresoraBT?.disponible()) {
-            const impreso = await window.ImpresoraBT.autoImprimirUrl(url.toString());
+            const impreso = await window.ImpresoraBT.autoImprimirUrl(window.location.href);
             if (impreso) return;
         }
 

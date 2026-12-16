@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Comanda;
 use App\Models\ComandaDetalle;
 use App\Models\Configuracion;
+use App\Services\Impresion\LayoutDocumento;
+use App\Services\Impresion\RendererEscpos;
 use Illuminate\Database\Eloquent\Collection;
 
 class TicketService
@@ -200,7 +202,7 @@ class TicketService
      */
     public function textoDocumento(DocumentoTicket $documento): string
     {
-        $ancho = $documento->papel() ?? $this->ancho();
+        $layout = $this->layout($documento);
         $lineas = [];
 
         foreach ($documento->lineas() as $linea) {
@@ -209,65 +211,94 @@ class TicketService
                 case 'titulo':
                 case 'subtitulo':
                 case 'destacado':
-                    $lineas[] = $this->centrar((string) $linea['texto'], $ancho);
+                    $lineas = array_merge($lineas, $layout->centrar((string) $linea['texto']));
+
                     break;
 
                 case 'numero':
-                    $lineas = array_merge($lineas, $this->envolver(
-                        $linea['etiqueta'].' '.$linea['valor'],
-                        $ancho,
-                    ));
+                    $lineas = array_merge($lineas, $layout->envolver($linea['etiqueta'].' '.$linea['valor']));
+
                     break;
 
                 case 'meta':
                 case 'nota':
-                    $lineas = array_merge($lineas, $this->envolver(
-                        $linea['etiqueta'].': '.$linea['valor'],
-                        $ancho,
-                    ));
+                    $lineas = array_merge($lineas, $layout->envolver($linea['etiqueta'].': '.$linea['valor']));
+
                     break;
 
                 case 'separador':
-                    $lineas[] = str_repeat($linea['estilo'] === 'fuerte' ? '=' : '-', $ancho);
+                    $lineas[] = $layout->separador((string) $linea['estilo']);
+
                     break;
 
                 case 'corte':
                     $lineas = array_merge($lineas, array_fill(0, max(1, (int) $linea['lineas']), ''));
+
                     break;
 
                 case 'bloque':
                     $lineas[] = '>>> '.mb_strtoupper((string) $linea['texto']);
+
                     break;
 
                 case 'item':
-                    $texto = ($linea['cantidad'] !== null ? $linea['cantidad'].'x ' : '').(string) $linea['texto'];
-
-                    if ($linea['etiqueta'] !== null) {
-                        $texto .= ' ['.$linea['etiqueta'].']';
-                    }
-
-                    if ($linea['monto'] !== null) {
-                        $lineas[] = $this->fila($texto, (string) $linea['monto'], $ancho);
-                    } else {
-                        $lineas = array_merge($lineas, $this->envolver($texto, $ancho));
-                    }
-
-                    if ($linea['nota'] !== null) {
-                        $lineas = array_merge($lineas, $this->envolver('> '.$linea['nota'], $ancho, '   '));
-                    }
+                    $lineas = array_merge($lineas, $this->textoItem($layout, $linea));
 
                     break;
 
                 case 'total':
-                    $lineas[] = $this->fila((string) $linea['etiqueta'], (string) $linea['valor'], $ancho);
+                    $lineas[] = $layout->fila((string) $linea['etiqueta'], (string) $linea['valor']);
+
                     break;
 
                 default:
-                    $lineas = array_merge($lineas, $this->envolver((string) $linea['texto'], $ancho));
+                    $lineas = array_merge($lineas, $layout->envolver((string) $linea['texto']));
             }
         }
 
         return implode("\n", $lineas)."\n";
+    }
+
+    /**
+     * Bytes ESC/POS del documento: lo que escribe el worker en el puerto y lo que
+     * entrega `?formato=escpos` al navegador.
+     */
+    public function escposDocumento(DocumentoTicket $documento): string
+    {
+        return (new RendererEscpos($this->ancho()))->render($documento);
+    }
+
+    public function escposPrueba(): string
+    {
+        return $this->escposDocumento($this->documentoPrueba());
+    }
+
+    /**
+     * @param  array<string, mixed>  $linea
+     * @return list<string>
+     */
+    private function textoItem(LayoutDocumento $layout, array $linea): array
+    {
+        $texto = ($linea['cantidad'] !== null ? $linea['cantidad'].'x ' : '').(string) $linea['texto'];
+
+        if ($linea['etiqueta'] !== null) {
+            $texto .= ' ['.$linea['etiqueta'].']';
+        }
+
+        $lineas = $linea['monto'] !== null
+            ? [$layout->fila($texto, (string) $linea['monto'])]
+            : $layout->envolver($texto);
+
+        if ($linea['nota'] !== null) {
+            $lineas = array_merge($lineas, $layout->envolver('> '.$linea['nota'], '   '));
+        }
+
+        return $lineas;
+    }
+
+    private function layout(DocumentoTicket $documento): LayoutDocumento
+    {
+        return new LayoutDocumento($documento->papel() ?? $this->ancho());
     }
 
     /**
@@ -317,45 +348,5 @@ class TicketService
     private function nombreProducto(object $detalle): string
     {
         return (string) ($detalle->producto?->nombre ?? 'Producto');
-    }
-
-    private function centrar(string $texto, ?int $ancho = null): string
-    {
-        $ancho ??= $this->ancho();
-        $texto = mb_substr($texto, 0, $ancho);
-        $espacios = max(0, (int) floor(($ancho - mb_strlen($texto)) / 2));
-
-        return str_repeat(' ', $espacios).$texto;
-    }
-
-    private function fila(string $izquierda, string $derecha, ?int $ancho = null): string
-    {
-        $ancho ??= $this->ancho();
-        $espacios = max(1, $ancho - mb_strlen($izquierda) - mb_strlen($derecha));
-
-        return mb_substr($izquierda, 0, $ancho - mb_strlen($derecha) - 1).str_repeat(' ', $espacios).$derecha;
-    }
-
-    /**
-     * Parte un campo largo en varias líneas del ancho del papel, cortando en
-     * espacio y con sangría en todas las líneas.
-     *
-     * @return list<string>
-     */
-    private function envolver(string $texto, int $ancho, string $sangria = ''): array
-    {
-        $disponible = max(8, $ancho - mb_strlen($sangria));
-        $lineas = [];
-
-        while (mb_strlen($texto) > $disponible) {
-            $corte = mb_strrpos(mb_substr($texto, 0, $disponible), ' ');
-            $corte = $corte === false ? $disponible : $corte + 1;
-            $lineas[] = $sangria.rtrim(mb_substr($texto, 0, $corte));
-            $texto = ltrim(mb_substr($texto, $corte));
-        }
-
-        $lineas[] = $sangria.$texto;
-
-        return $lineas;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Comanda;
 use App\Models\Configuracion;
+use App\Services\DocumentoTicket;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
 
@@ -14,10 +15,10 @@ class TicketController extends Controller
     public function cocina(Request $request, Comanda $comanda)
     {
         $documento = $this->tickets->documentoCocina($comanda);
+        $binario = $this->respuestaFormato($request, $documento, 'comanda-'.$this->tickets->numero($comanda));
 
-        if ($request->query('formato') === 'texto') {
-            return response($this->tickets->textoDocumento($documento), 200)
-                ->header('Content-Type', 'text/plain; charset=UTF-8');
+        if ($binario !== null) {
+            return $binario;
         }
 
         return view('tickets.comanda', [
@@ -29,19 +30,26 @@ class TicketController extends Controller
         ]);
     }
 
-    public function prueba()
+    public function prueba(Request $request)
     {
-        return response($this->tickets->textoPrueba(), 200)
+        $documento = $this->tickets->documentoPrueba();
+        $binario = $this->respuestaFormato($request, $documento, 'prueba');
+
+        if ($binario !== null) {
+            return $binario;
+        }
+
+        return response($this->tickets->textoDocumento($documento), 200)
             ->header('Content-Type', 'text/plain; charset=UTF-8');
     }
 
     public function venta(Request $request, Comanda $comanda)
     {
         $documento = $this->tickets->documentoVenta($comanda);
+        $binario = $this->respuestaFormato($request, $documento, 'venta-'.$this->tickets->numero($comanda));
 
-        if ($request->query('formato') === 'texto') {
-            return response($this->tickets->textoDocumento($documento), 200)
-                ->header('Content-Type', 'text/plain; charset=UTF-8');
+        if ($binario !== null) {
+            return $binario;
         }
 
         return view('tickets.venta', [
@@ -51,5 +59,32 @@ class TicketController extends Controller
             'usarBluetooth' => (string) Configuracion::obtener('impresora_activa', '0') === '1',
             'anchoMm' => $this->tickets->anchoMm(),
         ]);
+    }
+
+    /**
+     * `?formato=texto` para leer el ticket y `?formato=escpos` para imprimirlo.
+     * El navegador manda los bytes tal cual: el único que sabe de negritas y de
+     * tablas de códigos es el servidor.
+     */
+    private function respuestaFormato(Request $request, DocumentoTicket $documento, string $archivo)
+    {
+        $formato = (string) $request->query('formato', '');
+
+        if (! in_array($formato, ['texto', 'escpos'], true)) {
+            return null;
+        }
+
+        $contenido = $formato === 'escpos'
+            ? $this->tickets->escposDocumento($documento)
+            : $this->tickets->textoDocumento($documento);
+
+        $respuesta = response($contenido, 200)->header(
+            'Content-Type',
+            $formato === 'escpos' ? 'application/octet-stream' : 'text/plain; charset=UTF-8',
+        );
+
+        return $formato === 'escpos'
+            ? $respuesta->header('Content-Disposition', "attachment; filename={$archivo}.bin")
+            : $respuesta;
     }
 }

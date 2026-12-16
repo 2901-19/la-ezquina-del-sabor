@@ -1,9 +1,12 @@
-import ReceiptPrinterEncoder from '@point-of-sale/receipt-printer-encoder';
 import WebBluetoothReceiptPrinter from '@point-of-sale/webbluetooth-receipt-printer';
 import WebSerialReceiptPrinter from '@point-of-sale/webserial-receipt-printer';
 
 /**
  * Impresión directa en impresoras térmicas ESC/POS.
+ *
+ * El servidor arma los bytes (`?formato=escpos`) y aquí solo se entregan al
+ * canal: el mismo documento sale igual del navegador que del worker de Windows,
+ * con negritas y doble alto incluidos.
  *
  * - Bluetooth BLE (Web Bluetooth): impresoras que exponen servicio BLE.
  * - Puerto serie (Web Serial): impresoras Bluetooth Classic emparejadas por
@@ -15,7 +18,6 @@ import WebSerialReceiptPrinter from '@point-of-sale/webserial-receipt-printer';
  */
 const CLAVE_BLE = 'la-esquina-impresora-bt';
 const CLAVE_SERIAL = 'la-esquina-impresora-serial';
-const LENGUAJES = ['esc-pos', 'star-line', 'star-prnt'];
 
 let bleDriver = null;
 let serialDriver = null;
@@ -206,65 +208,36 @@ async function reconectar() {
     return false;
 }
 
-function crearEncoder() {
-    if (transporte === 'serial') {
-        return new ReceiptPrinterEncoder({
-            language: 'esc-pos',
-            printerModel: 'mpt-ii',
-            columns: 32,
-            codepageMapping: 'mpt',
-            codepageCandidates: ['cp850'],
-        });
-    }
-
-    if (!dispositivoBle?.language) {
-        throw new Error('No hay una impresora Bluetooth conectada.');
-    }
-
-    if (!LENGUAJES.includes(dispositivoBle.language)) {
-        throw new Error('La impresora no usa un lenguaje compatible (' + dispositivoBle.language + ').');
-    }
-
-    return new ReceiptPrinterEncoder({
-        language: dispositivoBle.language,
-        codepageMapping: dispositivoBle.codepageMapping,
-        columns: dispositivoBle.columns,
-    });
-}
-
-async function imprimirTexto(texto) {
+/**
+ * Los drivers aceptan bytes ya armados y se encargan del chunking del enlace.
+ */
+async function imprimirBytes(bytes) {
     if (!conectado) {
         throw new Error('No hay una impresora conectada.');
     }
 
-    const encoder = crearEncoder();
-
-    if (transporte === 'serial') {
-        encoder.codepage('cp850');
-    }
-
-    const data = encoder
-        .initialize()
-        .text(texto)
-        .newline()
-        .encode();
-
     const driver = transporte === 'serial' ? obtenerSerial() : obtenerBle();
 
-    await driver.print(data);
+    await driver.print(bytes);
 }
 
 async function imprimirUrl(url) {
-    const respuesta = await fetch(url, {
+    const destino = new URL(url, window.location.origin);
+
+    if (!destino.searchParams.get('formato')) {
+        destino.searchParams.set('formato', 'escpos');
+    }
+
+    const respuesta = await fetch(destino.toString(), {
         credentials: 'same-origin',
-        headers: { Accept: 'text/plain' },
+        headers: { Accept: 'application/octet-stream' },
     });
 
     if (!respuesta.ok) {
         throw new Error('No se pudo obtener el ticket para imprimir.');
     }
 
-    await imprimirTexto(await respuesta.text());
+    await imprimirBytes(new Uint8Array(await respuesta.arrayBuffer()));
 }
 
 async function autoImprimirUrl(url) {
@@ -332,7 +305,7 @@ window.ImpresoraBT = {
     conectarBluetooth,
     conectarSerial,
     reconectar,
-    imprimirTexto,
+    imprimirBytes,
     imprimirUrl,
     imprimirUrlConectar,
     autoImprimirUrl,

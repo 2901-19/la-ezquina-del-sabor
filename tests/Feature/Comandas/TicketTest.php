@@ -102,6 +102,38 @@ class TicketTest extends TestCase
         $this->assertStringNotContainsString('TOTAL', $texto);
     }
 
+    public function test_el_formato_escpos_devuelve_bytes_para_el_puerto(): void
+    {
+        $respuesta = $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket?formato=escpos");
+
+        $respuesta->assertStatus(200)
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertDownload('comanda-001.bin');
+
+        $bytes = $respuesta->getContent();
+
+        $this->assertStringStartsWith("\x1b@\x1bt\x02", $bytes);
+        $this->assertStringContainsString('COMANDA #001', $bytes);
+        $this->assertStringContainsString("\x1d!\x11", $bytes, 'El número debe salir en doble alto');
+    }
+
+    public function test_el_ticket_de_prueba_sale_en_bytes_solo_con_permiso(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/sistema/configuracion/ticket-prueba?formato=escpos')
+            ->assertStatus(403);
+
+        $this->user->rol->permisos()->syncWithoutDetaching([
+            Permiso::create(['codigo' => 'configurar', 'descripcion' => 'configurar', 'modulo' => 'Sistema'])->id,
+        ]);
+
+        $this->actingAs($this->user->fresh())
+            ->get('/sistema/configuracion/ticket-prueba?formato=escpos')
+            ->assertStatus(200)
+            ->assertHeader('Content-Type', 'application/octet-stream');
+    }
+
     public function test_ticket_de_cocina_en_texto_plano(): void
     {
         $response = $this->actingAs($this->user)
