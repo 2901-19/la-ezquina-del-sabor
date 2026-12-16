@@ -1,0 +1,390 @@
+# Plan de impresión — La Esquina del Sabor
+
+> Estado: **decisiones cerradas con el negocio; pendiente autorizar la
+> implementación**. Este documento **no describe un módulo en cero**: hay una
+> base de impresión por navegador ya construida (§0). Es el plan normativo del
+> módulo de impresión de comandas y tickets; sustituye la discusión verbal y
+> antecede a cualquier implementación nueva.
+>
+> Jerarquía: `requisitos.md` > `plan_desarrollo.md` > `AGENTS.md` > este
+> documento. Las excepciones a `requisitos.md` quedan documentadas en §2.13.
+
+## 0. Estado actual del módulo (lo que ya existe)
+
+Commits `0b465e1` y `39d0532` en `fix/auditoria-ponytail`:
+
+| Pieza | Realidad |
+| --- | --- |
+| `resources/js/impresora.js` | Transporte **Web Serial** (MPT-II por puerto serie virtual, 9600 8N1, `printerModel: 'mpt-ii'`, CP850) y **Web Bluetooth (BLE)**; reconexión y dispositivo guardados en `localStorage`; API `window.ImpresoraBT` |
+| Dependencias | `@point-of-sale/receipt-printer-encoder`, `…/webserial-receipt-printer`, `…/webbluetooth-receipt-printer`; entrada propia en `vite.config.js` |
+| `TicketService` | `textoCocina()` / `textoVenta()` en **texto plano** y `ancho()` según `ancho_papel`; **y además** existen las vistas Blade del mismo ticket: la duplicación de §2.6 es real hoy |
+| `Configuracion` | `ancho_papel` (58 por defecto), `impresora_activa`, `impresora_nombre` |
+| Disparo actual | El navegador imprime al **abrir la vista del ticket** si `impresora_activa = 1`, con reserva a `window.print()` |
+| Sin | Cola, registro, snapshot, worker, `ADICIONAL`, `DUPLICADO`, negrita/tamaño doble, corte de papel |
+
+Implicaciones para el plan: el transporte de navegador **no se construye, se
+conserva** como respaldo (P4); P6 cambia el disparo de "al abrir el ticket" a
+"al confirmar la comanda", y pasa por la cola en lugar de depender de una
+pestaña; P1 es obligatorio porque hoy existen dos implementaciones del mismo
+ticket; el encoder ya soporta negrita, tamaño doble y corte, así que P2 no pide
+librerías nuevas.
+
+## 1. Objetivo y contexto operativo
+
+El local **no tiene pantalla en cocina**: los cocineros no pueden entrar al
+sistema. El papel es hoy el **único instructivo de preparación**, así que la
+impresión de comandas no es una comodidad, es el canal operativo del negocio.
+El ticket de venta es secundario (recibo para el cliente).
+
+| Hecho | Consecuencia |
+| --- | --- |
+| Una sola caja, una sola impresora | No hay multi-destino ni colas por sala |
+| Producción **Windows, 100 % local** (Laravel + PostgreSQL en la PC de caja) | El servidor puede hablar con la impresora sin navegador |
+| Impresora **HPRT MPT-II** 58 mm (48 mm imprimibles, 32 caracteres, CP850, ESC/POS, Bluetooth SPP + USB, PIN 0000) | Ancho fijo de 32 columnas; Bluetooth clásico, **no BLE** |
+| El cliente no factura | No hay NC/IFW, ni QR, ni logo, ni PDF de ticket |
+| En el futuro habrá pantalla de cocina | El módulo `Comandas → Cocina` no se degrada ni se reescribe |
+
+Principio rector: **una comanda no impresa es un pedido perdido**. Todo el
+diseño deriva de esa frase.
+
+## 2. Decisiones cerradas (normativas)
+
+1. **Comanda de cocina se autoimprime** al confirmar su creación, sin diálogo,
+   tanto desde el POS como desde `Comandas → Nueva comanda`.
+2. **El ticket de venta se pregunta** al cobrar: `Imprimir` / `No imprimir`.
+   La pregunta aparece siempre que se registra un cobro.
+3. **Contenido de la comanda de cocina**: número de comanda, nombre o
+   referencia del cliente, fecha/hora, y por línea **cantidad en negrita**,
+   producto y tipo de consumo (`AQUÍ` / `LLEVAR` / `DELIVERY`); notas por ítem
+   y nota general de la comanda.
+4. **La comanda de cocina NO lleva**: teléfono del cliente, precios, totales,
+   forma de pago, logo ni código QR. El teléfono distrae a cocina y no aporta a
+   preparar el plato.
+5. **Contenido del ticket de venta**: nombre del negocio, fecha, línea por
+   producto (cantidad, nombre, **monto en Bs**), total en Bs y nota de
+   agradecimiento. **Solo Bs**: sin USD, sin tasa BCV, sin desglose de pagos.
+   El monto del ticket es **solo lo cobrado en ese cobro**, no el histórico de
+   la comanda (§6.4).
+6. **Un único motor de documentos**: `TicketService` deja de devolver texto y
+   devuelve una estructura de documento; el ESC/POS y el HTML se generan desde
+   esa estructura. **Prohibido** mantener dos implementaciones del mismo ticket
+   (estado actual: `textoVenta()` y `tickets/venta.blade.php` duplicados).
+7. **Impresión = cola en base de datos.** Tabla `impresiones` es el registro y
+   la cola de trabajo. La impresión **nunca bloquea, retrasa ni revierte** la
+   creación o el cobro de una comanda.
+8. **Comanda editada = ticket ADICIONAL.** Al agregar líneas a una comanda ya
+   impresa se imprime **solo lo nuevo** con cabecera `ADICIONAL — Comanda #N`
+   (no se reimprime la comanda completa).
+9. **Reimpresión = sello DUPLICADO.** Cualquier reimpresión lleva `DUPLICADO` y
+   hora en cabecera, para que cocina no prepare dos veces el mismo plato. No
+   requiere permiso ni motivo.
+10. **El kanban de cocina no muestra estado de impresión.** La trazabilidad
+    vive en la cola (§7) y en la pantalla de impresora.
+11. **Transporte principal: worker local** (proceso residente en la caja) que
+    escribe bytes ESC/POS en el puerto COM configurado. **Web Serial en Chrome
+    queda como respaldo manual**: ya está implementado (§0) y no se reescribe,
+    solo pasa a ser secundario. En desarrollo (sin hardware) es la vía normal.
+12. **Ancho de papel configurable** (58 mm → 32 columnas por defecto; 80 mm →
+    42) y aplicado por igual al texto plano y a la vista HTML.
+13. **Excepción a FR-009**: `requisitos.md` pide teléfono en delivery dentro de
+    la comanda impresa. Por decisión del negocio (§2.4) **se omite**; el
+    teléfono sigue visible en la ficha de la comanda. Esta excepción es
+    consciente y queda registrada.
+14. **Idioma**: cabeceras y etiquetas en español. Caracteres con ñ y tildes
+    válidos (codificación CP850); sin emojis ni glyphs que la MPT-II no tenga.
+15. **Etiquetas de tipo de consumo**: `AQUI`, `LLEVAR`, `DELIVERY` (así las lee
+    cocina hoy). No se traducen ni se abrevian.
+16. **Número impreso**: `numero_correlativo_diario` (renueva cada jornada), no
+    el correlativo global.
+17. **Combos**: se imprimen como una sola línea con el nombre del combo; **no**
+    se desglosan sus ítems ni su descuento.
+18. **Abono**: un cobro parcial imprime un recibo de abono (sin líneas de
+    producto) porque ningún plato quedó pagado por completo; ver §6.5. El cobro
+    que salda imprime el ticket completo (§6.4), con `ABONOS Bs` y `PAGADO
+    AHORA Bs` si existían pagos previos.
+
+## 3. Modelo de datos
+
+Nueva tabla `impresiones` (única migración del plan):
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | bigint PK | |
+| `tipo` | enum | `comanda`, `adicional`, `venta`, `prueba` |
+| `comanda_id` | FK nullable | Nula en `prueba` |
+| `documento` | jsonb | **Snapshot** del documento impreso (no se re-deriva del estado actual al reimprimir) |
+| `destino` | enum | `cocina`, `caja` |
+| `transporte` | enum | `serie` (worker), `webserial` (navegador), `manual` (impreso por el receptor) |
+| `estado` | enum | `pendiente`, `impresa`, `error`, `cancelada`, `rezagado` (§5.8) |
+| `intentos` | smallint | Reinicios del worker |
+| `ultimo_error` | text nullable | Motivo legible (puerto ocupado, sin respuesta, papel atascado) |
+| `usuario_id` | FK | Quién originó o reimprimió |
+| `duplicado` | boolean | Cabecera `DUPLICADO` |
+| `impresa_at` | timestamp nullable | |
+| `created_at` / `updated_at` | timestamp | |
+
+Índices: `(estado, created_at)`, `(comanda_id, tipo)`, `(destino, estado)`.
+
+Reglas:
+
+- `comandas` **no** recibe columna nueva: "pendiente de impresión" se consulta
+  desde `impresiones` (índice compuesto, sin costo).
+- El `documento` es inmutable: si la comanda cambió después de imprimir, el
+  papel viejo no se reescribe; lo nuevo sale como `ADICIONAL`.
+- `anular` una comanda **cancela** sus `pendiente` y no genera impresión.
+
+## 4. Arquitectura
+
+```
+Documento (TicketService)          →  estructura tipada, sin formato
+  ├─ Renderer Escpos                 →  bytes: negrita, doble alto, corte, CP850
+  ├─ Renderer Html                   →  vista térmica (window.print / respaldo)
+  └─ (futuro) Renderer Pdf           →  fuera de alcance
+Transporte (interface TransporteImpresion)
+  ├─ PuertoSerie   (Windows \\.\COMn, producción)
+  ├─ WebSerial     (Chrome de la caja, respaldo)
+  └─ Registro      (tests: nunca abre hardware)
+```
+
+- El worker toma `impresiones` en `pendiente`, las marca `enviando`, escribe, y
+  actualiza `impresa` / `error`. Reintenta con backoff (30 s, 2 min, 10 min)
+  hasta 10 intentos; después quedan en `error` a la vista del operador.
+- El navegador **no espera** a la impresión: la petición de creación/cobro
+  responde y el resultado de impresión se consulta por sondeo ligero.
+- Endpoints previstos: `GET /sistema/impresora` (estado), `POST
+  /sistema/impresora/prueba`, `POST /sistema/impresora/pendientes/imprimir`,
+  `POST /impresiones/{impresion}/reintentar`, `GET
+  /comandas/{comanda}/reimprimir` (devuelve ADICIONAL/DUPLICADO según caso).
+- Permisos: reutilizar `configurar` (pantalla de impresora) y el existente de
+  comandas para reimprimir; no se crean permisos nuevos.
+
+## 5. Flujos de usuario
+
+1. **Crear comanda** → se guarda → se encola `comanda/cocina` → confirmación
+   "Comanda #12 enviada a impresión". Si el worker no responde, aviso sonoro y
+   rojo en esa misma pantalla: `Comanda #12 sin imprimir — Reintentar`.
+2. **Agregar productos a una comanda impresa** → se encola `adicional/cocina`
+   solo con las líneas nuevas.
+3. **Cobrar** → al confirmar el pago, diálogo `¿Imprimir ticket de venta?` con
+   `Imprimir` / `No imprimir`. `Imprimir` encola `venta/caja`.
+4. **Reimprimir** → botón en listado de pedidos, tarjeta del POS y ficha de
+   comanda; encola el mismo `documento` con `duplicado = true`.
+5. **Sistema → Impresora** → estado del worker (último latido), puerto,
+   `Imprimir prueba`, **pendientes del día con `Imprimir todas`**, y últimas 25
+   impresiones.
+6. **Impresora apagada o sin papel** → la comanda se crea igual; los tickets
+   salen solos cuando el equipo vuelve.
+7. **Fin de turno** → si quedan pendientes, aviso antes de cerrar la jornada.
+8. **Worker arranca con cola vieja** → imprime los pendientes **de la jornada
+   abierta**; los de jornadas cerradas quedan marcados `rezagado` y exigen
+   confirmación manual. Así la caja no escupe tickets de ayer al encender.
+
+## 6. Layout de los documentos (32 columnas)
+
+### 6.1 Comanda de cocina
+
+```
+================================
+        COMANDA  #012
+================================
+Cliente : Maria Perez
+Hora    : 16/12 21:40
+--------------------------------
+>>> LLEVAR
+--------------------------------
+[2] CHIZBURGER
+    sin cebolla
+[1] PAPAS CHICAS
+--------------------------------
+>>> AQUI
+--------------------------------
+[3] CAFE AMERICANO
+--------------------------------
+NOTA: pedido rapido
+================================
+```
+
+Formato ESC/POS: `COMANDA #012` en negrita y **doble altura**; los bloques
+`>>> LLEVAR / AQUI / DELIVERY` en negrita y subrayado; la cantidad en negrita;
+el producto en normal; sangría de 4 para la nota de ítem; 3 líneas de avance y
+corte al final. Agrupación por tipo de consumo (una comanda puede mezclarlos).
+
+### 6.2 Adicional
+
+```
+********************************
+   ADICIONAL  COMANDA #012
+********************************
+Hora : 16/12 21:52
+--------------------------------
+>>> LLEVAR
+--------------------------------
+[1] REFRECO 350ML
+```
+
+### 6.3 Reimpresión
+
+`DUPLICADO 21:55` en la primera línea tras el número, en negrita.
+
+### 6.4 Ticket de venta — cobro que salda la comanda
+
+```
+LA ESQUINA DEL SABOR
+Av. Principal, Caracas
+================================
+Fecha  : 16/12/2026 21:45
+Cliente: Maria Perez
+--------------------------------
+2 x CHIZBURGER            12,00
+1 x PAPAS CHICAS           4,50
+--------------------------------
+TOTAL Bs                16,50
+================================
+   ¡Gracias por su compra!
+================================
+```
+
+Producto y monto alineados a dos columnas (nombre a la izquierda, monto a la
+derecha, truncado con el ancho real). `TOTAL Bs` en negrita y doble altura.
+Este formato se usa cuando el cobro deja la comanda **sin saldo**.
+
+Aritmética: la suma de las líneas siempre cuadra con `TOTAL Bs`. Si hubo abonos
+previos, debajo se imprimen `ABONOS Bs` y `PAGADO AHORA Bs`; con un solo pago
+(el caso normal) esas líneas no aparecen y el ticket es el bloque de arriba.
+
+### 6.5 Ticket de venta — cobro parcial (abono)
+
+```
+LA ESQUINA DEL SABOR
+================================
+Fecha   : 16/12/2026 21:45
+Cliente : Maria Perez
+Comanda : #012
+--------------------------------
+ABONO Bs                10,00
+SALDO PENDIENTE Bs       6,50
+================================
+   ¡Gracias por su compra!
+================================
+```
+
+Sin líneas de producto: repetir la lista en cada abono confunde más de lo que
+informa y el total no correspondería a lo pagado. `ABONO Bs` en negrita.
+
+## 7. Bloques de ejecución
+
+| # | Bloque | Alcance | Criterio de aceptación |
+| --- | --- | --- | --- |
+| **P1** | Motor de documentos | Estructura única + render ESC/POS y HTML; `TicketController` sirve documento | El texto y el HTML salen del mismo origen; tests de texto estable; misma salida visual que hoy en venta/comanda |
+| **P2** | Comanda de cocina | Layout §6.1: número grande, bloques por tipo, cantidad en negrita, notas, sin teléfono ni precios, corte | Ticket impreso legible a 1 m; 32 columnas exactas; ñ/tildes correctas |
+| **P3** | Cola `impresiones` | Migración, estados, snapshot, `documento` inmutable | Toda impresión queda registrada; una comanda puede tener 1 comanda + N adicionales + N duplicados |
+| **P4** | Transporte serie | `TransporteImpresion`, `PuertoSerie` en Windows, `Registro` en tests; el `WebSerial` de §0 se ajusta a la misma interfaz | Escribe en `\\.\COMn` real y en el fake; sin dependencias nuevas de composer |
+| **P5** | Worker local | Comando residente + latido + reintentos + backoff; servicio de Windows | Con la impresora apagada encola; al encenderla imprime sola; el latido cae a rojo si el worker muere; no reimprime pendientes de jornadas cerradas |
+| **P6** | Autoimpresión | Crear comanda → encolar; aviso de fallo sin bloquear | La creación nunca falla por la impresora; el aviso aparece en la pantalla de origen |
+| **P7** | ADICIONAL | Diff de líneas al editar comanda ya impresa | Solo imprime lo nuevo; si no hay líneas nuevas, no imprime |
+| **P8** | DUPLICADO | Reimpresión desde UI con snapshot original | Reimprime el contenido original + sello; no se confunde con un pedido nuevo |
+| **P9** | Ticket de venta | Layout §6.4/§6.5 solo Bs + diálogo al cobrar | Nunca imprime USD/tasa; `No imprimir` no encola nada; cobro parcial sale como abono |
+| **P10** | Pantalla Sistema → Impresora | Estado, prueba, pendientes, historial | 403 sin permiso `configurar`; `Imprimir todas` saca los pendientes del día |
+| **P11** | Pruebas y documentación | Tests de layout/cola/flujos + `docs/RUNBOOK.md` (Windows) y matriz | `pint --test` limpio, `php artisan test` verde, `npm run build` OK, sin tocar hardware en tests |
+
+Orden: P1 → P3 → P2 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P11. Cada bloque, un
+commit atómico con Conventional Commits y su verificación (pint + tests + build).
+
+## 8. Preparación de la PC de caja (Windows)
+
+1. **Decidir el enlace** con la prueba de la tabla siguiente, en este orden:
+
+| Opción | Cómo se ve en Windows | Veredicto |
+| --- | --- | --- |
+| **USB** | Si aparece un **COM nuevo** (CH340/CP210x) → perfecto. Si aparece solo "USB Printing Support" (clase de impresión) → no hay puerto raw | Preferida si da COM: sin batería, sin emparejamiento, no se cae |
+| **Bluetooth SPP** | Emparejar (PIN `0000`) → *Administrador de dispositivos → Puertos (COM y LPT) → agregar puerto saliente* | Válida y persistente entre reinicios; depende de batería y alcance |
+
+   La MPT-II es a batería: si la apagan o se descarga, **la cola salva el
+   turno** (§5.6), pero la operación pide costumbre de encenderla al abrir.
+
+2. Instalar el driver USB del fabricante si Windows no lo resuelve solo.
+3. Verificar el puerto con el ticket de prueba desde `Sistema → Impresora`.
+4. Instalar el worker como **servicio de Windows** (NSSM o Task Scheduler en
+   arranque) con la cuenta que tiene permiso sobre el COM.
+5. Configuración de energía: la PC de caja **no debe suspenderse** en el turno;
+   sin esto, el servicio muere y la cola se acumula.
+6. `APP_URL=http://localhost:8000` en local: `localhost` es *secure context*,
+   así que Web Serial de respaldo funciona sin certificado.
+
+## 9. Riesgos y mitigaciones
+
+| Riesgo | Impacto | Mitigación |
+| --- | --- | --- |
+| Windows expone la MPT-II como impresora USB sin puerto COM | No hay escritura raw por USB | Usar Bluetooth SPP (COM) o mantener Web Serial; se decide en el pre-flight §8.1 |
+| Impresora apagada / sin batería / sin papel | Comandas no llegan a cocina | Cola con reintentos + pendientes visibles + aviso sonoro |
+| Worker detenido sin que nadie lo note | Cola silenciosa | Latido con umbral, rojo en topbar cuando hay pendientes sin procesar |
+| Reimpresión interpretada como pedido nuevo | Cocina duplica platos | Sello `DUPLICADO` (§6.3) |
+| Caracteres fuera de CP850 | Basura impresa | Codificación explícita y tests de acentos/ñ |
+| Duplicación texto/HTML (estado actual) | El ticket cambia en un solo lado | P1 es obligatorio antes de tocar diseño |
+| Pruebas dependientes de hardware | Tests imposibles de correr | Transporte `Registro` inyectable |
+| Crecimiento: pantalla de cocina más adelante | Retrabajo | La cola y el documento son independientes del transporte; apagar la impresión no borra el kanban |
+
+## 10. Fuera de alcance (explícito)
+
+Documento fiscal (NC/IFW), QR, logo en cabezal, impresoras de red 9100,
+impresión desde tableta/celular, múltiples impresoras o destinos, control de
+reimpresiones con permiso/motivo, PDF de tickets, autoimpresión por estado de
+entrega, cola por sala de cocina, y el cambio al kanban de cocina.
+
+## 11. Casos de prueba mínimos
+
+1. Comanda con líneas de los tres tipos → agrupa y conserva 32 columnas.
+2. Cantidad en negrita y producto normal (assert sobre los bytes ESC/POS).
+3. Nota de ítem y nota general presentes; teléfono **ausente**.
+4. Comanda sin cliente registrado → usa `nombre_cliente_temporal`.
+5. Edición que agrega 2 líneas → un `adicional` con esas 2 y nada más.
+6. Edición que no agrega líneas → cero impresiones nuevas.
+7. Reimpresión → `duplicado = true` y mismo snapshot (aunque la comanda mutó).
+8. Impresión falla (transporte lanza excepción) → comanda creada, estado
+   `error`, reintento con backoff, la UI lo reporta.
+9. Pendientes del día → `Imprimir todas` los saca en orden de creación.
+10. Cobro → pregunta; `Imprimir` encola `venta`, `No imprimir` no encola.
+11. Ticket de venta → sin `USD`, sin `Tasa`, total en Bs con separadores
+    venezolanos (`1.234,56`).
+12. Anulada → pendientes en `cancelada`, no imprime.
+13. `prueba` → respeta el ancho 58/80 configurado.
+14. 403 en `Sistema → Impresora` sin permiso `configurar`.
+15. Ñ, tildes y `$` sobreviven la codificación CP850.
+16. Cobro parcial → `venta` en formato **abono** (sin líneas, con `ABONO Bs` y
+    `SALDO PENDIENTE Bs`); cobro que salda → formato completo (§6.4).
+17. Worker arranca con pendientes de una **jornada cerrada** → quedan
+    `rezagado`, no imprime; con jornada abierta → imprime.
+18. Combo de 3 ítems → una sola línea impresa con el nombre del combo.
+
+## 12. Decisiones confirmadas por el negocio
+
+| Punto | Decisión |
+| --- | --- |
+| Uso de la impresora | Comandas a cocina (canal crítico) y ticket de venta opcional |
+| Autoimpresión | Sí, al confirmar la creación de la comanda, sin diálogo |
+| Ticket de venta | Se pregunta al cobrar, **siempre** |
+| Moneda del ticket | Solo Bs |
+| Teléfono en comanda | No se imprime |
+| Notas | Nota por ítem + nota general, ambas impresas |
+| Comanda editada | Ticket `ADICIONAL` referenciado a la comanda ya impresa |
+| Estado de impresión en el kanban | No se muestra |
+| Etiquetas | `AQUI` / `LLEVAR` / `DELIVERY` |
+| Cobro parcial | Recibo de **abono** (§6.5) |
+| Combos | Una línea con el nombre del combo |
+| Servicio en la caja | Se instala en el despliegue, con el usuario presente (§8.4) |
+
+### 12.1 Pendiente de confirmar en sitio
+
+1. **Enlace físico** (§8.1): USB con puerto COM o Bluetooth SPP. Se resuelve con
+   la impresora en la mano; no cambia el plan, solo la configuración.
+2. **Régimen de encendido de la PC**: si se apaga entre turnos, la regla de
+   §5.8 (no reimprimir pendientes de jornadas cerradas) entra en vigor y el
+   latido debe tratar el arranque como caso normal.
+
+## 13. Fuera de este plan pero relacionado
+
+- El POS hoy abre el ticket en una pestaña nueva al crear la comanda; con P6
+  ese enlace pasa a ser opcional (secundario frente a la autoimpresión).
+- `impresora_nombre` e `impresora_activa` quedan reemplazados por la
+  configuración de puerto del worker + `ancho_papel`; migración de esos
+  valores en P10.
