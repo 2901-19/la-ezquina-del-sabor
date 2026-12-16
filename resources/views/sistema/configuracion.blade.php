@@ -60,8 +60,8 @@
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
                 <select name="ancho_papel" id="ancho_papel" class="form-select select-brand">
-                    <option value="80" {{ ($configs['ancho_papel'] ?? '80') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
-                    <option value="58" {{ ($configs['ancho_papel'] ?? '80') === '58' ? 'selected' : '' }}>58 mm (32 caracteres)</option>
+                    <option value="80" {{ ($configs['ancho_papel'] ?? '58') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
+                    <option value="58" {{ ($configs['ancho_papel'] ?? '58') === '58' ? 'selected' : '' }}>58 mm (32 caracteres)</option>
                 </select>
             </div>
             <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
@@ -81,7 +81,10 @@
             <p class="help-text" id="btEstado" style="margin-bottom:12px;">Comprobando…</p>
             <div class="filter-selects">
                 <button type="button" class="btn-primary-brand" id="btConectar">
-                    <i class="bi bi-bluetooth"></i> Conectar impresora
+                    <i class="bi bi-bluetooth"></i> Conectar Bluetooth (BLE)
+                </button>
+                <button type="button" class="btn-primary-brand" id="btConectarSerial">
+                    <i class="bi bi-usb-serial"></i> Conectar puerto serie
                 </button>
                 <button type="button" class="btn-cancel" id="btProbar">
                     <i class="bi bi-printer"></i> Imprimir prueba
@@ -90,8 +93,13 @@
             </div>
             <p class="help-text" style="margin-top:12px;">
                 Requiere Chrome o Edge en el equipo de caja, con el sistema abierto en
-                <code>localhost</code> o HTTPS. La impresora debe ser ESC/POS por Bluetooth
-                Low Energy (BLE). Si no hay impresora conectada se usa la impresión del navegador.
+                <code>localhost</code> o HTTPS. Para la <strong>MPT-II</strong> (Bluetooth
+                clásico, PIN 0000): empareja la impresora en el sistema operativo y pulsa
+                <strong>Conectar puerto serie</strong>; en Linux usa
+                <code>sudo rfcomm bind 0 DC:0D:51:80:ED:B1</code>, en Windows elige el
+                puerto COM que crea el emparejamiento. El botón BLE es para impresoras que
+                exponen Bluetooth Low Energy. Si no hay impresora conectada se usa la
+                impresión del navegador.
             </p>
         </div>
     </div>
@@ -141,12 +149,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const estado = evento?.detail || window.ImpresoraBT.estado();
 
         if (!estado.disponible) {
-            estadoEl.textContent = 'Web Bluetooth no disponible: usa Chrome o Edge con localhost o HTTPS.';
+            estadoEl.textContent = 'Impresión directa no disponible: usa Chrome o Edge con localhost o HTTPS.';
             return;
         }
 
         if (estado.conectado) {
-            estadoEl.textContent = 'Conectada: ' + (estado.nombre || 'impresora Bluetooth');
+            estadoEl.textContent = 'Conectada: ' + (estado.nombre || 'impresora');
         } else if (estado.nombre) {
             estadoEl.textContent = 'Guardada: ' + estado.nombre + ' (sin conexión). Pulsa Conectar.';
         } else {
@@ -160,7 +168,20 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btConectar').addEventListener('click', async function () {
         this.disabled = true;
         try {
-            await window.ImpresoraBT.conectar();
+            await window.ImpresoraBT.conectarBluetooth();
+            showToast('Impresora conectada.', 'success');
+        } catch (error) {
+            showToast(error.message, 'error');
+        } finally {
+            this.disabled = false;
+            pintar();
+        }
+    });
+
+    document.getElementById('btConectarSerial').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+            await window.ImpresoraBT.conectarSerial();
             showToast('Impresora conectada.', 'success');
         } catch (error) {
             showToast(error.message, 'error');

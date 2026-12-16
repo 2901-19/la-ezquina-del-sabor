@@ -111,75 +111,50 @@ firewall permita el puerto 8000 (`sudo ufw allow 8000/tcp`).
 4. Comandas: botón de impresora en Pedidos/Cocina (`/comandas/{id}/ticket`).
 5. Ticket de venta: disponible al cerrar la comanda (`/comandas/{id}/ticket/venta`).
 
-### Impresora móvil por Bluetooth
+### Impresora móvil por Bluetooth (MPT-II)
 
-El sistema puede enviar el ticket directo a una impresora **ESC/POS por Bluetooth
-Low Energy** (BLE) sin pasar por el diálogo del navegador.
+La impresora del local es una **HPRT MPT-II** (58 mm, 48 mm de ancho de
+impresión, 32 caracteres por línea, juego CP850). Usa **Bluetooth clásico
+(SPP)**, no Bluetooth Low Energy: el navegador no puede abrirla directamente
+por Web Bluetooth; se usa el **puerto serie virtual** que crea el sistema
+operativo al emparejarla (Web Serial de Chrome/Edge).
 
 Requisitos:
 
-- Impresora térmica móvil con protocolo **ESC/POS por BLE** (58 mm u 80 mm).
-  Las impresoras Bluetooth *Classic* (SPP, las que se emparejan como puerto
-  serie) no son accesibles desde el navegador; para esas se usa la impresión
-  del navegador o un puente local.
-- Chrome o Edge en el equipo de caja, con la aplicación abierta en
-  `http://localhost:8000` o por **HTTPS**. Web Bluetooth no funciona sobre
-  `http://192.168.x.x`.
-- Emparejar la impresora por Bluetooth en el sistema operativo no es necesario:
-  la conexión la hace el navegador.
+- Chrome o Edge en el equipo de caja, con el sistema abierto en
+  `http://localhost:8000` o por HTTPS. Web Serial no funciona en navegadores
+  móviles de Android ni en Safari.
+- Impresora emparejada en el sistema operativo (nombre `0000`, PIN `0000`;
+  MAC de ejemplo `DC:0D:51:80:ED:B1`).
 
-Configuración:
+Emparejar y crear el puerto:
 
-1. **Sistema → Configuración → Impresora**: elegir el ancho del papel
-   (58 mm = 32 caracteres, 80 mm = 42).
-2. En **Impresora Bluetooth**, pulsar **Conectar impresora** y elegir el
-   dispositivo en el diálogo de Chrome (la primera vez).
+- **Linux (BlueZ)**:
+  ```bash
+  bluetoothctl
+  # power on; scan on; pair 00:00:00:00:00:00 (PIN 0000); trust <MAC>; exit
+  sudo rfcomm bind 0 <MAC>
+  ```
+  Queda `/dev/rfcomm0`. El usuario que corre Chrome debe tener permiso de
+  lectura/escritura sobre ese dispositivo (grupo `dialout`).
+- **Windows**: emparejar desde Configuración → Bluetooth. El sistema crea
+  "Standard Serial over Bluetooth link (COMx)". Anotar ese COM.
+
+Configuración en el sistema:
+
+1. **Sistema → Configuración → Impresora**: ancho del papel **58 mm** (32
+   caracteres; es el valor por defecto).
+2. En **Impresora Bluetooth**, pulsar **Conectar puerto serie** y elegir el
+   puerto (`/dev/rfcomm0` o el `COMx`) en el diálogo de Chrome.
 3. **Imprimir prueba** debe sacar el ticket de prueba.
 4. Con **Estado = Activada**, al abrir un ticket el sistema intenta imprimir
-   por Bluetooth; si no hay impresora conectada, usa la impresión del navegador.
+   directo; si no hay impresora conectada, usa la impresión del navegador.
 
-El navegador recuerda la impresora elegida; al recargar intenta reconectarse.
-El ticket de cocina y el de venta también tienen el botón **Bluetooth** para
-imprimir sin abrir el diálogo del navegador.
+El ticket de cocina y el de venta también tienen el botón **Bluetooth**, que
+pide el puerto si hace falta y luego imprime.
 
-## 5. Respaldos
-
-Manual: **Sistema → Configuración → Descargar respaldo**. La petición encola un
-job (`GenerarRespaldo`) que ejecuta `pg_dump` con un lock para evitar dumps
-simultáneos. Si todavía no hay archivo, la respuesta pide reintentar en unos
-segundos. También por consola:
-
-```bash
-php artisan backup:crear
-```
-
-Los archivos quedan en `storage/app/backups/` y se conservan 30 días.
-
-> El respaldo manual requiere un worker de colas. Con `QUEUE_CONNECTION=database`
-> (valor por defecto de `.env.example`), mantener corriendo:
->
-> ```bash
-> php artisan queue:work --tries=1 --timeout=300
-> ```
->
-> o crear un servicio systemd análogo a `la-esquina.service` con
-> `ExecStart=/usr/bin/php artisan queue:work --tries=1 --timeout=300`.
-> Si se usa `QUEUE_CONNECTION=sync`, el job corre dentro de la petición (bloquea
-> hasta terminar el dump) y el lock igual evita duplicados.
-
-Automático: programar el scheduler en el cron del servidor:
-
-```cron
-* * * * * cd /var/www/la-esquina && php artisan schedule:run >> /dev/null 2>&1
-```
-
-El scheduler ejecuta `backup:crear` todos los días a las 23:00.
-
-Restaurar un respaldo:
-
-```bash
-psql -U la_esquina -d la_ezquina_del_sabor -f storage/app/backups/backup-AAAAMMDD-HHMMSS.sql
-```
+El botón **Conectar Bluetooth (BLE)** queda para impresoras que sí expongan
+Bluetooth Low Energy; la MPT-II no aparece en ese diálogo.
 
 ## 6. Operación diaria
 

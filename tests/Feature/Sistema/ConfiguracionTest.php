@@ -89,7 +89,7 @@ class ConfiguracionTest extends TestCase
         $this->assertStringContainsString('PRUEBA DE IMPRESION', $texto);
 
         foreach (explode("\n", trim($texto)) as $linea) {
-            $this->assertLessThanOrEqual(TicketService::ANCHO, mb_strlen($linea));
+            $this->assertLessThanOrEqual(app(TicketService::class)->ancho(), mb_strlen($linea));
         }
     }
 

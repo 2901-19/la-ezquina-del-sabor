@@ -65,7 +65,7 @@
         url.search = '?formato=texto';
 
         try {
-            await window.ImpresoraBT.imprimirUrl(url.toString());
+            await window.ImpresoraBT.imprimirUrlConectar(url.toString());
         } catch (error) {
             alert(error.message);
         }

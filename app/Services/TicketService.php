@@ -15,7 +15,7 @@ class TicketService
      */
     public function ancho(): int
     {
-        return (string) Configuracion::obtener('ancho_papel', '80') === '58' ? 32 : self::ANCHO;
+        return (string) Configuracion::obtener('ancho_papel', '58') === '58' ? 32 : self::ANCHO;
     }
 
     public function anchoMm(): int
