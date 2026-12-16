@@ -10,6 +10,7 @@ use App\Models\Permiso;
 use App\Models\Producto;
 use App\Models\Role;
 use App\Models\Usuario;
+use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -103,7 +104,7 @@ class TicketTest extends TestCase
         $this->assertStringContainsString('sin cebolla', $texto);
 
         foreach (explode("\n", trim($texto)) as $linea) {
-            $this->assertLessThanOrEqual(42, mb_strlen($linea));
+            $this->assertLessThanOrEqual(app(TicketService::class)->ancho(), mb_strlen($linea));
         }
     }
 

@@ -63,141 +63,153 @@ class TicketService
     }
 
     /**
-     * Datos de la comanda de cocina (FR-009).
+     * Comanda de cocina (FR-009): instructivo de preparación.
      */
-    public function comandaCocina(Comanda $comanda): array
+    public function documentoCocina(Comanda $comanda): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'comandaDetalles.producto']);
+        $negocio = $this->datosNegocio();
 
-        return [
-            'negocio' => $this->datosNegocio(),
-            'numero' => (int) $comanda->numero_correlativo_diario,
-            'fecha' => $comanda->fecha_creacion ?? $comanda->created_at,
-            'cliente' => $comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal,
-            'descripcion' => $comanda->descripcion_cliente,
-            'telefono' => $comanda->telefono_delivery,
-            'notas' => $comanda->notas_generales,
-            'lineas' => $comanda->comandaDetalles->map(fn ($detalle) => [
-                'cantidad' => (int) $detalle->cantidad,
-                'producto' => $detalle->producto?->nombre,
-                'tipo_entrega' => $detalle->tipo_entrega,
-                'nota' => $detalle->nota_producto,
-            ])->values()->all(),
-        ];
+        $documento = (new DocumentoTicket)
+            ->titulo($negocio['nombre'])
+            ->subtitulo('COMANDA DE COCINA')
+            ->separador()
+            ->numero('Comanda', '#'.$this->numero($comanda))
+            ->meta('Fecha', $this->fecha($comanda))
+            ->meta('Cliente', $this->cliente($comanda))
+            ->meta('Teléfono', $comanda->telefono_delivery)
+            ->meta('Descripción', $comanda->descripcion_cliente)
+            ->separador();
+
+        foreach ($comanda->comandaDetalles as $detalle) {
+            $documento->item(
+                $this->cantidad((int) $detalle->cantidad).' '.$this->nombreProducto($detalle),
+                $this->etiquetaEntrega((string) $detalle->tipo_entrega),
+                nota: $detalle->nota_producto,
+            );
+        }
+
+        return $documento
+            ->separador()
+            ->nota('Notas', $comanda->notas_generales)
+            ->subtitulo('Preparar en orden de comanda');
     }
 
     /**
-     * Datos del ticket de venta (totales y pagos).
+     * Ticket de venta: total y pagos registrados de la comanda.
      */
-    public function ticketVenta(Comanda $comanda): array
+    public function documentoVenta(Comanda $comanda): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'comandaDetalles.producto', 'pagos']);
+        $negocio = $this->datosNegocio();
 
-        return [
-            'negocio' => $this->datosNegocio(),
-            'numero' => (int) $comanda->numero_correlativo_diario,
-            'fecha' => $comanda->fecha_creacion ?? $comanda->created_at,
-            'cliente' => $comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal,
-            'telefono' => $comanda->telefono_delivery,
-            'tasa' => (float) $comanda->tasa_bcv_aplicada,
-            'total_usd' => (float) $comanda->total_usd,
-            'total_ve' => (float) $comanda->total_ve,
-            'lineas' => $comanda->comandaDetalles->map(fn ($detalle) => [
-                'cantidad' => (int) $detalle->cantidad,
-                'producto' => $detalle->producto?->nombre,
-                'tipo_entrega' => $detalle->tipo_entrega,
-                'precio_usd' => (float) $detalle->precio_unitario_usd,
-                'subtotal_usd' => round((float) $detalle->precio_unitario_usd * (int) $detalle->cantidad, 2),
-            ])->values()->all(),
-            'pagos' => $comanda->pagos->map(fn ($pago) => [
-                'metodo' => $pago->metodo_pago,
-                'monto_usd' => (float) $pago->monto_usd,
-            ])->values()->all(),
-        ];
-    }
+        $documento = (new DocumentoTicket)
+            ->titulo($negocio['nombre'])
+            ->meta('Dirección', $negocio['direccion'])
+            ->meta('Teléfono', $negocio['telefono'])
+            ->separador(true)
+            ->numero('Ticket', '#'.$this->numero($comanda))
+            ->meta('Fecha', $this->fecha($comanda))
+            ->meta('Cliente', $this->cliente($comanda))
+            ->separador();
 
-    /**
-     * Texto plano listo para ESC/POS (ancho 42).
-     */
-    public function textoCocina(Comanda $comanda): string
-    {
-        $datos = $this->comandaCocina($comanda);
-        $lineas = [];
-        $lineas[] = $this->centrar($datos['negocio']['nombre']);
-        $lineas[] = $this->centrar('COMANDA DE COCINA');
-        $lineas[] = str_repeat('-', $this->ancho());
-        $lineas[] = 'Comanda #'.str_pad((string) $datos['numero'], 3, '0', STR_PAD_LEFT);
-        $lineas[] = 'Fecha: '.$datos['fecha']?->format('d/m/Y H:i');
-        $lineas[] = 'Cliente: '.($datos['cliente'] ?: 'Sin cliente');
+        foreach ($comanda->comandaDetalles as $detalle) {
+            $subtotal = round((float) $detalle->precio_unitario_usd * (int) $detalle->cantidad, 2);
 
-        if ($datos['telefono']) {
-            $lineas[] = 'Tel: '.$datos['telefono'];
+            // El recibo no muestra el tipo de consumo: es una lista de cobro,
+            // no un instructivo de cocina.
+            $documento->item(
+                $this->cantidad((int) $detalle->cantidad).' '.$this->nombreProducto($detalle),
+                monto: '$ '.number_format($subtotal, 2),
+            );
         }
 
-        if ($datos['descripcion']) {
-            $lineas[] = 'Desc: '.$datos['descripcion'];
-        }
+        $documento
+            ->separador()
+            ->total('TOTAL USD', '$ '.number_format((float) $comanda->total_usd, 2), true)
+            ->total('TOTAL Bs', number_format((float) $comanda->total_ve, 2, ',', '.'), true)
+            ->total('Tasa BCV', number_format((float) $comanda->tasa_bcv_aplicada, 2, ',', '.'));
 
-        $lineas[] = str_repeat('-', $this->ancho());
+        if ($comanda->pagos->isNotEmpty()) {
+            $documento->separador();
 
-        foreach ($datos['lineas'] as $linea) {
-            $lineas[] = $linea['cantidad'].'x '.$linea['producto'].' ['.$this->etiquetaEntrega($linea['tipo_entrega']).']';
-
-            if ($linea['nota']) {
-                $lineas[] = '   > '.$linea['nota'];
+            foreach ($comanda->pagos as $pago) {
+                $documento->total(
+                    strtoupper((string) $pago->metodo_pago),
+                    '$ '.number_format((float) $pago->monto_usd, 2),
+                );
             }
         }
 
-        if ($datos['notas']) {
-            $lineas[] = str_repeat('-', $this->ancho());
-            $lineas[] = 'Notas: '.$datos['notas'];
-        }
-
-        $lineas[] = str_repeat('-', $this->ancho());
-
-        return implode("\n", $lineas)."\n\n\n";
+        return $documento->separador(true)->subtitulo('¡Gracias por su compra!');
     }
 
     /**
-     * Texto plano del ticket de venta.
+     * Render de texto plano (alimenta el ESC/POS y el `?formato=texto`).
      */
-    public function textoVenta(Comanda $comanda): string
+    public function textoDocumento(DocumentoTicket $documento): string
     {
-        $datos = $this->ticketVenta($comanda);
+        $ancho = $this->ancho();
         $lineas = [];
-        $lineas[] = $this->centrar($datos['negocio']['nombre']);
 
-        if ($datos['negocio']['direccion']) {
-            $lineas[] = $this->centrar($datos['negocio']['direccion']);
+        foreach ($documento->lineas() as $linea) {
+            switch ($linea['tipo']) {
+                case 'titulo':
+                case 'subtitulo':
+                case 'destacado':
+                    $lineas[] = $this->centrar((string) $linea['texto']);
+                    break;
+
+                case 'numero':
+                    $lineas = array_merge($lineas, $this->envolver(
+                        $linea['etiqueta'].' '.$linea['valor'],
+                        $ancho,
+                    ));
+                    break;
+
+                case 'meta':
+                case 'nota':
+                    $lineas = array_merge($lineas, $this->envolver(
+                        $linea['etiqueta'].': '.$linea['valor'],
+                        $ancho,
+                    ));
+                    break;
+
+                case 'separador':
+                    $lineas[] = str_repeat($linea['estilo'] === 'fuerte' ? '=' : '-', $ancho);
+                    break;
+
+                case 'bloque':
+                    $lineas[] = '>>> '.mb_strtoupper((string) $linea['texto']);
+                    break;
+
+                case 'item':
+                    $texto = (string) $linea['texto'];
+
+                    if ($linea['etiqueta'] !== null) {
+                        $texto .= ' ['.$linea['etiqueta'].']';
+                    }
+
+                    if ($linea['monto'] !== null) {
+                        $lineas[] = $this->fila($texto, (string) $linea['monto']);
+                    } else {
+                        $lineas = array_merge($lineas, $this->envolver($texto, $ancho));
+                    }
+
+                    if ($linea['nota'] !== null) {
+                        $lineas = array_merge($lineas, $this->envolver('> '.$linea['nota'], $ancho, '   '));
+                    }
+
+                    break;
+
+                case 'total':
+                    $lineas[] = $this->fila((string) $linea['etiqueta'], (string) $linea['valor']);
+                    break;
+
+                default:
+                    $lineas = array_merge($lineas, $this->envolver((string) $linea['texto'], $ancho));
+            }
         }
-
-        if ($datos['negocio']['telefono']) {
-            $lineas[] = $this->centrar('Tel: '.$datos['negocio']['telefono']);
-        }
-
-        $lineas[] = str_repeat('=', $this->ancho());
-        $lineas[] = 'Ticket #'.str_pad((string) $datos['numero'], 3, '0', STR_PAD_LEFT);
-        $lineas[] = 'Fecha: '.$datos['fecha']?->format('d/m/Y H:i');
-        $lineas[] = 'Cliente: '.($datos['cliente'] ?: 'Sin cliente');
-        $lineas[] = str_repeat('-', $this->ancho());
-
-        foreach ($datos['lineas'] as $linea) {
-            $izquierda = $linea['cantidad'].'x '.$linea['producto'];
-            $derecha = '$ '.number_format($linea['subtotal_usd'], 2);
-            $lineas[] = $this->fila($izquierda, $derecha);
-        }
-
-        $lineas[] = str_repeat('-', $this->ancho());
-        $lineas[] = $this->fila('TOTAL USD', '$ '.number_format($datos['total_usd'], 2));
-        $lineas[] = $this->fila('TOTAL Bs', number_format($datos['total_ve'], 2, ',', '.'));
-        $lineas[] = $this->fila('Tasa', number_format($datos['tasa'], 2, ',', '.'));
-
-        foreach ($datos['pagos'] as $pago) {
-            $lineas[] = $this->fila(strtoupper($pago['metodo']), '$ '.number_format($pago['monto_usd'], 2));
-        }
-
-        $lineas[] = str_repeat('=', $this->ancho());
-        $lineas[] = $this->centrar('¡Gracias por su compra!');
 
         return implode("\n", $lineas)."\n\n\n";
     }
@@ -205,11 +217,41 @@ class TicketService
     public function etiquetaEntrega(string $tipo): string
     {
         return match ($tipo) {
-            'comer_aqui' => 'Comer aquí',
+            'comer_aqui' => 'Aquí',
             'llevar' => 'Llevar',
             'delivery' => 'Delivery',
             default => $tipo,
         };
+    }
+
+    /** Número impreso del documento (renueva cada jornada). */
+    public function numero(Comanda $comanda): string
+    {
+        return str_pad((string) (int) $comanda->numero_correlativo_diario, 3, '0', STR_PAD_LEFT);
+    }
+
+    private function fecha(Comanda $comanda): string
+    {
+        $fecha = $comanda->fecha_creacion ?? $comanda->created_at;
+
+        return $fecha ? $fecha->format('d/m/Y H:i') : now()->format('d/m/Y H:i');
+    }
+
+    private function cliente(Comanda $comanda): string
+    {
+        $nombre = trim((string) ($comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal));
+
+        return $nombre !== '' ? $nombre : 'Sin cliente';
+    }
+
+    private function cantidad(int $cantidad): string
+    {
+        return $cantidad.'x';
+    }
+
+    private function nombreProducto(object $detalle): string
+    {
+        return (string) ($detalle->producto?->nombre ?? 'Producto');
     }
 
     private function centrar(string $texto): string
@@ -227,5 +269,28 @@ class TicketService
         $espacios = max(1, $ancho - mb_strlen($izquierda) - mb_strlen($derecha));
 
         return mb_substr($izquierda, 0, $ancho - mb_strlen($derecha) - 1).str_repeat(' ', $espacios).$derecha;
+    }
+
+    /**
+     * Parte un campo largo en varias líneas del ancho del papel, cortando en
+     * espacio y con sangría en todas las líneas.
+     *
+     * @return list<string>
+     */
+    private function envolver(string $texto, int $ancho, string $sangria = ''): array
+    {
+        $disponible = max(8, $ancho - mb_strlen($sangria));
+        $lineas = [];
+
+        while (mb_strlen($texto) > $disponible) {
+            $corte = mb_strrpos(mb_substr($texto, 0, $disponible), ' ');
+            $corte = $corte === false ? $disponible : $corte + 1;
+            $lineas[] = $sangria.rtrim(mb_substr($texto, 0, $corte));
+            $texto = ltrim(mb_substr($texto, $corte));
+        }
+
+        $lineas[] = $sangria.$texto;
+
+        return $lineas;
     }
 }
