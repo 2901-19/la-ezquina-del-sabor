@@ -11,23 +11,28 @@
 
 ## 0. Estado actual del módulo (lo que ya existe)
 
-Commits `0b465e1` y `39d0532` en `fix/auditoria-ponytail`:
+Rama `fix/auditoria-ponytail`. Bloques **P1, P3, P2, P2b y P4 cerrados**; quedan
+P5 (worker), P6 (autoimpresión), P7 (ADICIONAL), P8 (DUPLICADO en UI), P9 (venta
+solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
 
-| Pieza | Realidad |
+| Pieza | Realidad hoy |
 | --- | --- |
-| `resources/js/impresora.js` | Transporte **Web Serial** (MPT-II por puerto serie virtual, 9600 8N1, `printerModel: 'mpt-ii'`, CP850) y **Web Bluetooth (BLE)**; reconexión y dispositivo guardados en `localStorage`; API `window.ImpresoraBT` |
-| Dependencias | `@point-of-sale/receipt-printer-encoder`, `…/webserial-receipt-printer`, `…/webbluetooth-receipt-printer`; entrada propia en `vite.config.js` |
-| `TicketService` | `textoCocina()` / `textoVenta()` en **texto plano** y `ancho()` según `ancho_papel`; **y además** existen las vistas Blade del mismo ticket: la duplicación de §2.6 es real hoy |
-| `Configuracion` | `ancho_papel` (58 por defecto), `impresora_activa`, `impresora_nombre` |
-| Disparo actual | El navegador imprime al **abrir la vista del ticket** si `impresora_activa = 1`, con reserva a `window.print()` |
-| Sin | Cola, registro, snapshot, worker, `ADICIONAL`, `DUPLICADO`, negrita/tamaño doble, corte de papel |
+| `DocumentoTicket` | Estructura tipada (`titulo`, `destacado`, `bloque`, `item`, `total`, `nota`, `sello`, `corte`) con `snapshot()` / `desdeSnapshot()`. Única fuente de verdad del contenido |
+| `LayoutDocumento` | Medida del papel (32 o 42 columnas) compartida por los tres formatos |
+| `RendererEscpos` | `App\Services\Impresion\RendererEscpos`: bytes ESC/POS con `ESC @`, `ESC t 2` (CP850), negrita, subrayado, centrado, `GS ! 0x11` para el número, avance de papel en el corte y **sin** `GS V` (la MPT-II no tiene cuchilla) |
+| Vistas | `tickets/_documento.blade.php` recorre el mismo documento; `comanda.blade.php` y `venta.blade.php` son tres includes |
+| Endpoints | `GET /comandas/{id}/ticket?formato=texto\|escpos`, `…/ticket/venta?formato=…`, `GET /sistema/configuracion/ticket-prueba?formato=escpos` |
+| Cola | Tabla `impresiones` (snapshot inmutable, destino, transporte, estado, intentos, error, duplicado) + `ImpresionService`: encolar, reimprimir, reintentar, pendientes, historial, `bytes()`, `despachar()` |
+| Transportes | `TransporteImpresion` (interface) con `PuertoSerie` (`\\.\COMn` / `/dev/…`), `Registro` (tests) y `TransporteNulo`; `Configuracion.impresora_puerto` elige el canal |
+| `resources/js/impresora.js` | Web Serial y Web Bluetooth **como canales tontos**: piden `?formato=escpos` y entregan los bytes crudos (`imprimirBytes`). El encoder de npm ya no se usa en el navegador |
+| Configuracion | `ancho_papel` (58), `impresora_activa`, `impresora_nombre`, `impresora_puerto` |
+| Disparo actual | Sigue siendo el navegador al abrir el ticket; P6 lo mueve a la cola en el momento de confirmar |
+| Sin | Worker/service de Windows, ADICIONAL por diff, pantalla Sistema → Impresora, venta solo Bs |
 
-Implicaciones para el plan: el transporte de navegador **no se construye, se
-conserva** como respaldo (P4); P6 cambia el disparo de "al abrir el ticket" a
-"al confirmar la comanda", y pasa por la cola en lugar de depender de una
-pestaña; P1 es obligatorio porque hoy existen dos implementaciones del mismo
-ticket; el encoder ya soporta negrita, tamaño doble y corte, así que P2 no pide
-librerías nuevas.
+Lo que cambia respecto a la versión inicial del plan: el navegador deja de
+formatear. El §2.6 ("un solo motor") se cumple en el servidor, y el transporte
+que P4 pedía para el worker es el mismo endpoint que consume el botón
+Bluetooth, así que no hay dos caminos de impresión que mantener.
 
 ## 1. Objetivo y contexto operativo
 
@@ -279,6 +284,7 @@ informa y el total no correspondería a lo pagado. `ABONO Bs` en negrita.
 | **P2** | Comanda de cocina | Layout §6.1: número grande, bloques por tipo, cantidad en negrita, notas, sin teléfono ni precios, corte | Ticket impreso legible a 1 m; 32 columnas exactas; ñ/tildes correctas |
 | **P3** | Cola `impresiones` | Migración, estados, snapshot, `documento` inmutable | Toda impresión queda registrada; una comanda puede tener 1 comanda + N adicionales + N duplicados |
 | **P4** | Transporte serie | `TransporteImpresion`, `PuertoSerie` en Windows, `Registro` en tests; el `WebSerial` de §0 se ajusta a la misma interfaz | Escribe en `\\.\COMn` real y en el fake; sin dependencias nuevas de composer |
+| **P2b** | Bytes ESC/POS | `RendererEscpos` (CP850, negrita, doble alto, corte) + `?formato=escpos`; el navegador manda bytes crudos | Assert sobre los bytes del endpoint, no sobre el DOM |
 | **P5** | Worker local | Comando residente + latido + reintentos + backoff; servicio de Windows | Con la impresora apagada encola; al encenderla imprime sola; el latido cae a rojo si el worker muere; no reimprime pendientes de jornadas cerradas |
 | **P6** | Autoimpresión | Crear comanda → encolar; aviso de fallo sin bloquear | La creación nunca falla por la impresora; el aviso aparece en la pantalla de origen |
 | **P7** | ADICIONAL | Diff de líneas al editar comanda ya impresa | Solo imprime lo nuevo; si no hay líneas nuevas, no imprime |

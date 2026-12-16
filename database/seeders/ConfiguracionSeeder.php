@@ -22,6 +22,7 @@ class ConfiguracionSeeder extends Seeder
             // Impresora
             'impresora_activa' => '0',
             'impresora_nombre' => '',
+            'impresora_puerto' => '',
             'ancho_papel' => '58',
 
             // Regla de puntos

@@ -3,8 +3,13 @@
 namespace App\Services;
 
 use App\Models\Comanda;
+use App\Models\Configuracion;
 use App\Models\Impresion;
 use App\Models\Jornada;
+use App\Services\Impresion\ImpresionFallo;
+use App\Services\Impresion\PuertoSerie;
+use App\Services\Impresion\TransporteImpresion;
+use App\Services\Impresion\TransporteNulo;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -133,6 +138,45 @@ class ImpresionService
     public function documento(Impresion $impresion): DocumentoTicket
     {
         return DocumentoTicket::desdeSnapshot($impresion->documento);
+    }
+
+    /**
+     * Bytes listos para el puerto: se generan del snapshot, no de la comanda,
+     * para que una reimprimión salga igual que la vez anterior.
+     */
+    public function bytes(Impresion $impresion): string
+    {
+        return $this->tickets->escposDocumento($this->documento($impresion));
+    }
+
+    /**
+     * Canal configurado en Ajustes. Sin puerto definido devuelve el transporte
+     * nulo, que avisa en vez de abrir un dispositivo inventado.
+     */
+    public function transporte(): TransporteImpresion
+    {
+        $puerto = trim((string) Configuracion::obtener('impresora_puerto', ''));
+
+        return $puerto === '' ? new TransporteNulo : new PuertoSerie($puerto);
+    }
+
+    /**
+     * Envía un trabajo y deja el resultado en la fila. No lanza excepciones: el
+     * llamador (worker, botón de la pantalla) mira `estado`.
+     */
+    public function despachar(Impresion $impresion, TransporteImpresion $transporte): Impresion
+    {
+        try {
+            $transporte->enviar($this->bytes($impresion));
+        } catch (ImpresionFallo $e) {
+            return $this->marcarError($impresion, $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error('Fallo inesperado al imprimir', ['impresion_id' => $impresion->id, 'error' => $e->getMessage()]);
+
+            return $this->marcarError($impresion, $e->getMessage());
+        }
+
+        return $this->marcarImpresa($impresion, $transporte->identificador());
     }
 
     public function marcarImpresa(Impresion $impresion, string $transporte): Impresion

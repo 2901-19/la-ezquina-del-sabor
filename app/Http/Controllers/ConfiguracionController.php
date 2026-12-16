@@ -26,6 +26,7 @@ class ConfiguracionController extends Controller
             'logo_path' => 'nullable|string|max:255',
             'impresora_activa' => 'required|in:0,1',
             'impresora_nombre' => 'nullable|string|max:100',
+            'impresora_puerto' => 'nullable|string|max:30',
             'ancho_papel' => 'nullable|in:58,80',
             'regla_puntos' => 'required|integer|min:0',
             'puntos_valor_usd' => 'required|numeric|min:0',

@@ -54,8 +54,17 @@
                 </select>
             </div>
             <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Nombre de impresora</label>
-                <input type="text" name="impresora_nombre" class="form-control input-brand" value="{{ $configs['impresora_nombre'] ?? '' }}">
+                <label class="form-label-brand" for="impresora_nombre">Nombre de impresora</label>
+                <input type="text" id="impresora_nombre" name="impresora_nombre" class="form-control input-brand" value="{{ $configs['impresora_nombre'] ?? '' }}">
+            </div>
+            <div style="margin-bottom:16px;">
+                <label class="form-label-brand" for="impresora_puerto">Puerto de la impresora (worker)</label>
+                <input type="text" id="impresora_puerto" name="impresora_puerto" class="form-control input-brand"
+                    placeholder="COM3 o /dev/rfcomm0" value="{{ $configs['impresora_puerto'] ?? '' }}">
+                <div class="form-text">
+                    Lo usa el servicio local que imprime solo. Déjalo vacío si prefieres imprimir
+                    desde este navegador.
+                </div>
             </div>
             <div style="margin-bottom:16px;">
                 <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
