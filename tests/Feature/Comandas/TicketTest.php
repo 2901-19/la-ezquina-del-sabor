@@ -79,14 +79,27 @@ class TicketTest extends TestCase
         $this->actingAs($this->user)
             ->get("/comandas/{$this->comanda->id}/ticket")
             ->assertStatus(200)
-            ->assertSee('La Esquina del Sabor')
-            ->assertSee('#001')
+            ->assertSee('COMANDA #001')
             ->assertSee('Pedro Pérez')
             ->assertSee('Hamburguesa')
             ->assertSee('sin cebolla')
-            ->assertSee('0414-1234567')
             ->assertSee('Entregar rápido')
-            ->assertSee('Delivery');
+            ->assertSee('DELIVERY');
+    }
+
+    /**
+     * Decisión 4 del plan de impresión: la comanda de cocina no lleva teléfono
+     * ni precios. Excepción documentada a FR-009 (docs/plan_impresion.md §2.13).
+     */
+    public function test_la_comanda_de_cocina_no_lleva_telefono_ni_precios(): void
+    {
+        $texto = $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket?formato=texto")
+            ->getContent();
+
+        $this->assertStringNotContainsString('0414-1234567', $texto);
+        $this->assertStringNotContainsString('$', $texto);
+        $this->assertStringNotContainsString('TOTAL', $texto);
     }
 
     public function test_ticket_de_cocina_en_texto_plano(): void
@@ -98,10 +111,10 @@ class TicketTest extends TestCase
         $this->assertStringContainsString('text/plain', $response->headers->get('Content-Type'));
 
         $texto = $response->getContent();
-        $this->assertStringContainsString('COMANDA DE COCINA', $texto);
-        $this->assertStringContainsString('Comanda #001', $texto);
+        $this->assertStringContainsString('COMANDA #001', $texto);
+        $this->assertStringContainsString('>>> DELIVERY', $texto);
         $this->assertStringContainsString('2x Hamburguesa', $texto);
-        $this->assertStringContainsString('sin cebolla', $texto);
+        $this->assertStringContainsString('> sin cebolla', $texto);
 
         foreach (explode("\n", trim($texto)) as $linea) {
             $this->assertLessThanOrEqual(app(TicketService::class)->ancho(), mb_strlen($linea));

@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Comanda;
+use App\Models\ComandaDetalle;
 use App\Models\Configuracion;
+use Illuminate\Database\Eloquent\Collection;
 
 class TicketService
 {
@@ -68,36 +70,78 @@ class TicketService
 
     /**
      * Comanda de cocina (FR-009): instructivo de preparación.
+     *
+     * Diseñada para leerse a un metro y colgada en un gancho: número grande,
+     * líneas agrupadas por tipo de consumo, cantidad en negrita y ni un peso de
+     * más. No lleva teléfono (plan de impresión, decisión 4).
      */
     public function documentoCocina(Comanda $comanda): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'comandaDetalles.producto']);
-        $negocio = $this->datosNegocio();
 
         $documento = (new DocumentoTicket)
             ->ancho($this->ancho())
-            ->titulo($negocio['nombre'])
-            ->subtitulo('COMANDA DE COCINA')
-            ->separador()
-            ->numero('Comanda', '#'.$this->numero($comanda))
-            ->meta('Fecha', $this->fecha($comanda))
+            ->destacado('COMANDA #'.$this->numero($comanda))
+            ->subtitulo($this->horaCorta($comanda))
             ->meta('Cliente', $this->cliente($comanda))
-            ->meta('Teléfono', $comanda->telefono_delivery)
-            ->meta('Descripción', $comanda->descripcion_cliente)
-            ->separador();
+            ->meta('Referencia', $comanda->descripcion_cliente)
+            ->separador(true);
 
-        foreach ($comanda->comandaDetalles as $detalle) {
-            $documento->item(
-                $this->cantidad((int) $detalle->cantidad).' '.$this->nombreProducto($detalle),
-                $this->etiquetaEntrega((string) $detalle->tipo_entrega),
-                nota: $detalle->nota_producto,
-            );
+        $detalles = $comanda->comandaDetalles;
+
+        foreach ($this->tiposEnOrden($detalles) as $tipo => $lineas) {
+            $documento
+                ->bloque($this->etiquetaCocina($tipo))
+                ->separador();
+
+            foreach ($lineas as $detalle) {
+                $documento->item(
+                    $this->nombreProducto($detalle),
+                    cantidad: (int) $detalle->cantidad,
+                    nota: $detalle->nota_producto,
+                );
+            }
         }
 
         return $documento
-            ->separador()
-            ->nota('Notas', $comanda->notas_generales)
-            ->subtitulo('Preparar en orden de comanda');
+            ->separador(true)
+            ->nota('Nota', $comanda->notas_generales)
+            ->corte();
+    }
+
+    /**
+     * Agrupa las líneas por tipo de consumo en el orden en que cocina las
+     * prepara: lo de la casa primero, luego para llevar y al final el delivery.
+     *
+     * @param  Collection<int, ComandaDetalle>  $detalles
+     * @return array<string, list<ComandaDetalle>>
+     */
+    private function tiposEnOrden($detalles): array
+    {
+        $orden = ['comer_aqui', 'llevar', 'delivery'];
+        $agrupados = [];
+
+        foreach ($detalles as $detalle) {
+            $agrupados[(string) $detalle->tipo_entrega][] = $detalle;
+        }
+
+        $ordenados = [];
+
+        foreach ($orden as $tipo) {
+            if (isset($agrupados[$tipo])) {
+                $ordenados[$tipo] = $agrupados[$tipo];
+                unset($agrupados[$tipo]);
+            }
+        }
+
+        return $ordenados + $agrupados;
+    }
+
+    private function horaCorta(Comanda $comanda): string
+    {
+        $fecha = $comanda->fecha_creacion ?? $comanda->created_at;
+
+        return $fecha ? $fecha->format('d/m H:i') : now()->format('d/m H:i');
     }
 
     /**
@@ -125,7 +169,8 @@ class TicketService
             // El recibo no muestra el tipo de consumo: es una lista de cobro,
             // no un instructivo de cocina.
             $documento->item(
-                $this->cantidad((int) $detalle->cantidad).' '.$this->nombreProducto($detalle),
+                $this->nombreProducto($detalle),
+                cantidad: (int) $detalle->cantidad,
                 monto: '$ '.number_format($subtotal, 2),
             );
         }
@@ -186,12 +231,16 @@ class TicketService
                     $lineas[] = str_repeat($linea['estilo'] === 'fuerte' ? '=' : '-', $ancho);
                     break;
 
+                case 'corte':
+                    $lineas = array_merge($lineas, array_fill(0, max(1, (int) $linea['lineas']), ''));
+                    break;
+
                 case 'bloque':
                     $lineas[] = '>>> '.mb_strtoupper((string) $linea['texto']);
                     break;
 
                 case 'item':
-                    $texto = (string) $linea['texto'];
+                    $texto = ($linea['cantidad'] !== null ? $linea['cantidad'].'x ' : '').(string) $linea['texto'];
 
                     if ($linea['etiqueta'] !== null) {
                         $texto .= ' ['.$linea['etiqueta'].']';
@@ -218,7 +267,21 @@ class TicketService
             }
         }
 
-        return implode("\n", $lineas)."\n\n\n";
+        return implode("\n", $lineas)."\n";
+    }
+
+    /**
+     * Etiquetas que lee cocina (decisión 15 del plan de impresión): sin tilde y
+     * en el orden del glosario del local.
+     */
+    public function etiquetaCocina(string $tipo): string
+    {
+        return match ($tipo) {
+            'comer_aqui' => 'AQUI',
+            'llevar' => 'LLEVAR',
+            'delivery' => 'DELIVERY',
+            default => $tipo,
+        };
     }
 
     public function etiquetaEntrega(string $tipo): string
@@ -249,11 +312,6 @@ class TicketService
         $nombre = trim((string) ($comanda->cliente?->nombre ?? $comanda->nombre_cliente_temporal));
 
         return $nombre !== '' ? $nombre : 'Sin cliente';
-    }
-
-    private function cantidad(int $cantidad): string
-    {
-        return $cantidad.'x';
     }
 
     private function nombreProducto(object $detalle): string

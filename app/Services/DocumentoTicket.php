@@ -72,16 +72,18 @@ final class DocumentoTicket
     }
 
     /**
-     * Línea de producto.
+     * Línea de producto. La cantidad va aparte porque en cocina debe imprimirse
+     * en negrita (y en el texto plano se compone como `2x`).
      *
      * @param  string|null  $etiqueta  Tipo de consumo u otro marcador (se imprime entre corchetes).
      * @param  string|null  $monto  Importe alineado a la derecha.
      * @param  string|null  $nota  Indicación del producto, en una línea aparte.
      */
-    public function item(string $texto, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null): self
+    public function item(string $texto, ?int $cantidad = null, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null): self
     {
         return $this->agregar('item', [
-            'texto' => $texto,
+            'texto' => trim($texto),
+            'cantidad' => $cantidad,
             'etiqueta' => ($etiqueta !== null && trim($etiqueta) !== '') ? trim($etiqueta) : null,
             'monto' => $monto,
             'nota' => ($nota !== null && trim($nota) !== '') ? trim($nota) : null,
@@ -112,6 +114,12 @@ final class DocumentoTicket
         }
 
         return $this->agregar('nota', ['etiqueta' => $etiqueta, 'valor' => trim($valor)]);
+    }
+
+    /** Avance de papel para poder cortar a mano (la MPT-II no tiene cuchilla). */
+    public function corte(): self
+    {
+        return $this->agregar('corte', ['lineas' => 3]);
     }
 
     /** Texto plano a la izquierda. */

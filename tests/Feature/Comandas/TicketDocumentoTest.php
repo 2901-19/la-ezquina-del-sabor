@@ -90,13 +90,12 @@ class TicketDocumentoTest extends TestCase
         $html = $this->get("/comandas/{$this->comanda->id}/ticket")->getContent();
 
         foreach ([
-            'COMANDA DE COCINA',
-            '#001',
+            'COMANDA #001',
             'Pedro Pérez',
-            '2x Hamburguesa de pollo',
+            'Hamburguesa de pollo',
             'sin cebolla',
-            'Llevar',
-            'Aquí',
+            'LLEVAR',
+            'AQUI',
             'Sin ají',
         ] as $fragmento) {
             $this->assertStringContainsString($fragmento, $texto, "falta en el texto: {$fragmento}");
@@ -128,22 +127,21 @@ class TicketDocumentoTest extends TestCase
             $this->assertLessThanOrEqual($this->tickets->ancho(), mb_strlen($linea), "línea demasiado ancha: {$linea}");
         }
 
-        $this->assertStringContainsString('Descripción: Pedido de quince', $texto);
+        $this->assertStringContainsString('Referencia: Pedido de quince', $texto);
         $this->assertStringContainsString('esperando', $texto);
         $this->assertStringContainsString('la abuela', $texto);
     }
 
     public function test_los_campos_vacios_no_producen_lineas(): void
     {
-        $this->comanda->update(['notas_generales' => null, 'telefono_delivery' => null]);
+        $this->comanda->update(['notas_generales' => null, 'descripcion_cliente' => null]);
 
         $texto = $this->tickets->textoDocumento($this->tickets->documentoCocina($this->comanda->fresh()));
         $html = $this->get("/comandas/{$this->comanda->id}/ticket")->getContent();
 
-        $this->assertStringNotContainsString('Notas:', $texto);
-        $this->assertStringNotContainsString('Notas:', $html);
-        $this->assertStringNotContainsString('Teléfono', $texto);
-        $this->assertStringNotContainsString('Teléfono', $html);
+        $this->assertStringNotContainsString('Nota', $texto);
+        $this->assertStringNotContainsString('Referencia', $texto);
+        $this->assertStringNotContainsString('Referencia', $html);
     }
 
     public function test_sin_cliente_el_documento_usa_la_referencia_o_sin_cliente(): void
@@ -161,8 +159,9 @@ class TicketDocumentoTest extends TestCase
         $documento = (new DocumentoTicket)
             ->separador()
             ->bloque('llevar')
-            ->item('2x Cafecito')
-            ->total('TOTAL Bs', '16,50', true);
+            ->item('Cafecito', cantidad: 2)
+            ->total('TOTAL Bs', '16,50', true)
+            ->corte();
 
         $texto = $this->tickets->textoDocumento($documento);
         $lineas = explode("\n", $texto);
@@ -171,6 +170,7 @@ class TicketDocumentoTest extends TestCase
         $this->assertSame(str_repeat('-', $ancho), $lineas[0]);
         $this->assertSame('>>> LLEVAR', $lineas[1]);
         $this->assertSame('2x Cafecito', $lineas[2]);
+        $this->assertSame('', $lineas[5]);
         $this->assertMatchesRegularExpression('/^TOTAL Bs\s+16,50$/', $lineas[3]);
         $this->assertLessThanOrEqual($ancho, mb_strlen($lineas[3]));
     }

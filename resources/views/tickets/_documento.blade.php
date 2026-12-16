@@ -20,6 +20,10 @@
             <div class="center numero">{{ $linea['texto'] }}</div>
             @break
 
+        @case('bloque')
+            <div class="bloque">&gt;&gt;&gt; {{ $linea['texto'] }}</div>
+            @break
+
         @case('numero')
             <div class="row"><span>{{ $linea['etiqueta'] }}</span><strong>{{ $linea['valor'] }}</strong></div>
             @break
@@ -32,13 +36,13 @@
             <hr class="{{ $linea['estilo'] }}">
             @break
 
-        @case('bloque')
-            <div class="bloque">&gt;&gt;&gt; {{ mb_strtoupper($linea['texto']) }}</div>
+        @case('corte')
+            <div class="corte"></div>
             @break
 
         @case('item')
             <div class="row">
-                <span>{{ $linea['texto'] }}</span>
+                <span>@if ($linea['cantidad'] !== null)<strong>{{ $linea['cantidad'] }}x</strong> @endif{{ $linea['texto'] }}</span>
                 @if ($linea['monto'] !== null)
                     <span>{{ $linea['monto'] }}</span>
                 @elseif ($linea['etiqueta'] !== null)
