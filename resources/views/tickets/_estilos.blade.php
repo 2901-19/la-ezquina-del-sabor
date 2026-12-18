@@ -17,6 +17,7 @@
     .tipo { font-size: 10px; text-transform: uppercase; }
     .totales { font-weight: 700; }
     .corte { height: 14mm; }
+    .astros { font-weight: 700; letter-spacing: 1px; overflow: hidden; white-space: nowrap; }
     .acciones { margin: 10px auto; text-align: center; }
     .acciones button { font-size: 12px; padding: 6px 12px; }
     @media print { .acciones { display: none; } }

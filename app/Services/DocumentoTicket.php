@@ -64,11 +64,19 @@ final class DocumentoTicket
     }
 
     /**
-     * Separador horizontal. `fuerte` marca cabeceras y cierres.
+     * Separador horizontal. `fuerte` marca cabeceras y cierres; `astros` es el
+     * marco de un aviso (p. ej. ADICIONAL), lo bastante distinto del resto del
+     * ticket para que cocina no lo confunda con un pedido nuevo.
      */
-    public function separador(bool $fuerte = false): self
+    public function separador(bool|string $tipo = false): self
     {
-        return $this->agregar('separador', ['estilo' => $fuerte ? 'fuerte' : 'suave']);
+        $estilo = match (true) {
+            $tipo === 'astros' => 'astros',
+            $tipo === true => 'fuerte',
+            default => 'suave',
+        };
+
+        return $this->agregar('separador', ['estilo' => $estilo]);
     }
 
     /**
@@ -78,12 +86,16 @@ final class DocumentoTicket
      * @param  string|null  $etiqueta  Tipo de consumo u otro marcador (se imprime entre corchetes).
      * @param  string|null  $monto  Importe alineado a la derecha.
      * @param  string|null  $nota  Indicación del producto, en una línea aparte.
+     * @param  array{detalle_id?: int, tipo_entrega?: string}  $referencia  Metadato para
+     *                                                                      poder comparar este documento con el siguiente (no se imprime).
      */
-    public function item(string $texto, ?int $cantidad = null, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null): self
+    public function item(string $texto, ?int $cantidad = null, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null, array $referencia = []): self
     {
         return $this->agregar('item', [
             'texto' => trim($texto),
             'cantidad' => $cantidad,
+            'detalle_id' => isset($referencia['detalle_id']) ? (int) $referencia['detalle_id'] : null,
+            'tipo_entrega' => $referencia['tipo_entrega'] ?? null,
             'etiqueta' => ($etiqueta !== null && trim($etiqueta) !== '') ? trim($etiqueta) : null,
             'monto' => $monto,
             'nota' => ($nota !== null && trim($nota) !== '') ? trim($nota) : null,

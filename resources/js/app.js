@@ -307,6 +307,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 var modal = form.closest('.modal');
                 if (modal) closeModal(modal.id);
 
+                // Un guardado que no pudo imprimir es una mitad de operación: el
+                // verde de "Éxito" no puede tapar un ticket que no llegó a cocina.
+                var impresion = body.data && body.data.impresion;
+                var aviso = impresion && impresion.estado !== 'impresa';
+
+                if (aviso) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Guardado con aviso',
+                        text: body.message || 'No se pudo imprimir.',
+                    }).then(function() { location.reload(); });
+
+                    return;
+                }
+
                 Swal.fire({ icon: 'success', title: '¡Éxito!', text: body.message || 'Operación exitosa', timer: 2000, showConfirmButton: false }).then(function() {
                     location.reload();
                 });

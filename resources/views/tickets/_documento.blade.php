@@ -33,7 +33,11 @@
             @break
 
         @case('separador')
-            <hr class="{{ $linea['estilo'] }}">
+            @if (($linea['estilo'] ?? 'suave') === 'astros')
+                <div class="astros">{{ str_repeat('*', $documento->papel() ?? 32) }}</div>
+            @else
+                <hr class="{{ $linea['estilo'] }}">
+            @endif
             @break
 
         @case('corte')

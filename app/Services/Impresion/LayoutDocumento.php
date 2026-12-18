@@ -77,6 +77,12 @@ final class LayoutDocumento
 
     public function separador(string $estilo = 'suave'): string
     {
-        return str_repeat($estilo === 'fuerte' ? '=' : '-', $this->ancho);
+        $caracter = match ($estilo) {
+            'fuerte' => '=',
+            'astros' => '*',
+            default => '-',
+        };
+
+        return str_repeat($caracter, $this->ancho);
     }
 }

@@ -101,6 +101,7 @@ class TicketService
                     $this->nombreProducto($detalle),
                     cantidad: (int) $detalle->cantidad,
                     nota: $detalle->nota_producto,
+                    referencia: ['detalle_id' => (int) $detalle->id, 'tipo_entrega' => (string) $detalle->tipo_entrega],
                 );
             }
         }
@@ -109,6 +110,51 @@ class TicketService
             ->separador(true)
             ->nota('Nota', $comanda->notas_generales)
             ->corte();
+    }
+
+    /**
+     * Ticket ADICIONAL (plan §5.2 y §6.2): solo lo que cocina aún no tiene en
+     * el papel. El marco de asteriscos y la palabra ADICIONAL son lo que evita
+     * que se lea como un pedido nuevo y se dupliquen platos.
+     *
+     * @param  list<array{detalle: ComandaDetalle, cantidad: int}>  $pendientes
+     */
+    public function documentoAdicional(Comanda $comanda, array $pendientes): DocumentoTicket
+    {
+        $agrupadas = [];
+
+        foreach ($pendientes as $pendiente) {
+            $detalle = $pendiente['detalle'];
+            $agrupadas[(string) $detalle->tipo_entrega][] = $pendiente;
+        }
+
+        $documento = (new DocumentoTicket)
+            ->ancho($this->ancho())
+            ->separador('astros')
+            ->titulo('ADICIONAL · COMANDA #'.$this->numero($comanda))
+            ->separador('astros')
+            ->meta('Hora', $this->horaCorta($comanda));
+
+        foreach (['comer_aqui', 'llevar', 'delivery'] as $tipo) {
+            if (! isset($agrupadas[$tipo])) {
+                continue;
+            }
+
+            $documento->separador()->bloque($this->etiquetaCocina($tipo))->separador();
+
+            foreach ($agrupadas[$tipo] as $pendiente) {
+                $detalle = $pendiente['detalle'];
+
+                $documento->item(
+                    $this->nombreProducto($detalle),
+                    cantidad: (int) $pendiente['cantidad'],
+                    nota: $detalle->nota_producto,
+                    referencia: ['detalle_id' => (int) $detalle->id, 'tipo_entrega' => $tipo],
+                );
+            }
+        }
+
+        return $documento->separador('astros')->corte();
     }
 
     /**

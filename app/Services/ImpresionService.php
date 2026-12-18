@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Comanda;
+use App\Models\ComandaDetalle;
 use App\Models\Configuracion;
 use App\Models\Impresion;
 use App\Models\Jornada;
@@ -84,6 +85,100 @@ class ImpresionService
         };
 
         return ['estado' => $impresion->estado, 'numero' => (int) $impresion->id, 'motivo' => $motivo];
+    }
+
+    /**
+     * Líneas que cocina aún no tiene en el papel (§5.2): las nuevas, las que
+     * crecieron y las que cambiaron de tipo de consumo. Una comanda a la que
+     * todavía no salió ni el ticket base también devuelve todo, porque el
+     * snapshot encolarado no incluye lo que se agregó después.
+     *
+     * @return list<array{detalle: ComandaDetalle, cantidad: int}>
+     */
+    public function lineasPendientes(Comanda $comanda): array
+    {
+        $comanda->loadMissing('comandaDetalles.producto');
+        $anotadas = $this->lineasAnotadas($comanda);
+        $pendientes = [];
+
+        foreach ($comanda->comandaDetalles as $detalle) {
+            $anotada = $anotadas[(int) $detalle->id] ?? null;
+
+            if ($anotada === null) {
+                $pendientes[] = ['detalle' => $detalle, 'cantidad' => (int) $detalle->cantidad];
+
+                continue;
+            }
+
+            if ($anotada['tipo_entrega'] !== (string) $detalle->tipo_entrega) {
+                // Cambió de bloque: cocina necesita la línea completa otra vez.
+                $pendientes[] = ['detalle' => $detalle, 'cantidad' => (int) $detalle->cantidad];
+
+                continue;
+            }
+
+            $falta = (int) $detalle->cantidad - $anotada['cantidad'];
+
+            if ($falta > 0) {
+                $pendientes[] = ['detalle' => $detalle, 'cantidad' => $falta];
+            }
+        }
+
+        return $pendientes;
+    }
+
+    /**
+     * @return array<int, array{cantidad: int, tipo_entrega: string}>
+     */
+    private function lineasAnotadas(Comanda $comanda): array
+    {
+        $canceladas = ['cancelada'];
+
+        $acumuladas = [];
+
+        $trabajos = Impresion::query()
+            ->where('comanda_id', $comanda->id)
+            ->whereIn('tipo', ['comanda', 'adicional'])
+            ->whereNotIn('estado', $canceladas)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($trabajos as $trabajo) {
+            foreach ($trabajo->documento['lineas'] ?? [] as $linea) {
+                if (($linea['tipo'] ?? null) !== 'item' || empty($linea['detalle_id'])) {
+                    continue;
+                }
+
+                $id = (int) $linea['detalle_id'];
+                $acumuladas[$id]['cantidad'] = ($acumuladas[$id]['cantidad'] ?? 0) + max(1, (int) ($linea['cantidad'] ?? 1));
+                $acumuladas[$id]['tipo_entrega'] = (string) ($linea['tipo_entrega'] ?? '');
+            }
+        }
+
+        return $acumuladas;
+    }
+
+    /**
+     * Encola e imprime el ADICIONAL. Devuelve null si no hay nada nuevo: una
+     * edición de notas o de una línea no entregada no debe escupir papel.
+     */
+    public function imprimirAdicional(Comanda $comanda, ?int $usuarioId = null): ?Impresion
+    {
+        $pendientes = $this->lineasPendientes($comanda);
+
+        if ($pendientes === []) {
+            return null;
+        }
+
+        $impresion = $this->encolarDocumento(
+            $this->tickets->documentoAdicional($comanda, $pendientes),
+            'adicional',
+            $comanda,
+            'cocina',
+            $usuarioId,
+        );
+
+        return $impresion === null ? null : $this->enviarAhora($impresion);
     }
 
     public function encolarPrueba(?int $usuarioId = null): ?Impresion

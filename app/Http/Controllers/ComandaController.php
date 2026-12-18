@@ -127,13 +127,29 @@ class ComandaController extends Controller
             $request->input('lineas', [])
         );
 
+        // Lo agregado después de imprimir sale como ADICIONAL, con solo la
+        // diferencia: cocina no debe volver a preparar lo que ya tiene.
+        $adicional = $this->impresiones->imprimirAdicional($comanda);
+        $resumen = $adicional === null ? null : $this->impresiones->resumen($adicional);
+
+        $mensaje = 'Comanda #'.$comanda->numero_correlativo_diario.' actualizada.';
+
+        if ($resumen !== null) {
+            $mensaje .= match ($resumen['estado']) {
+                'impresa' => ' Adicional enviado a cocina.',
+                'pendiente' => ' Adicional pendiente: no hay canal de impresión configurado.',
+                default => ' AVISO: no se pudo imprimir el adicional ('.$resumen['motivo'].').',
+            };
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' actualizada.',
+            'message' => $mensaje,
             'data' => [
                 'estado' => $comanda->estado_comanda,
                 'total_usd' => (float) $comanda->total_usd,
                 'total_ve' => (float) $comanda->total_ve,
+                'impresion' => $resumen,
             ],
         ]);
     }

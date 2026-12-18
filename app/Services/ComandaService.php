@@ -449,6 +449,10 @@ class ComandaService
 
             $comanda->update(['estado_comanda' => 'anulada']);
 
+            // Lo que todavía no salió por la impresora no debe salir: una comanda
+            // anulada que llega a cocina es comida tirada a la basura.
+            app(ImpresionService::class)->cancelarPendientes($comanda);
+
             AuditoriaService::registrarAccion('anular_comanda', $comanda, [
                 'numero' => (int) $comanda->numero_correlativo_diario,
                 'total_usd' => (float) $comanda->total_usd,
