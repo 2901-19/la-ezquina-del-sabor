@@ -60,14 +60,6 @@ El sistema cubrirá la operación completa del negocio: apertura/cierre de jorna
 
 **FR-009 Impresión de comanda.** El sistema permitirá imprimir la comanda en impresora térmica de cocina para que los cocineros lleven el orden de preparación. La impresión incluirá: nombre del cliente, descripción, número de comanda, y el detalle de productos (cantidad, nombre y tipo de entrega), notas y teléfono en caso de delivery.
 
-> Aclaración (dic-2026, decisión del negocio documentada en
-> `docs/plan_impresion.md` §2.13 y §12): el **teléfono no se imprime** en la
-> comanda de cocina —el dato queda en pantalla y en la ficha de la comanda— y
-> tampoco se imprimen precios ni totales, porque el papel de cocina es un
-> instructivo de preparación, no una cuenta. El teléfono de contacto del negocio
-> sigue configurable en Ajustes y se usa en pantalla y en los reportes; el ticket
-> de venta imprime nombre y dirección del local (§6.4 del plan).
-
 **FR-010 Estados de la comanda.** La comanda tendrá estados: 'Montar' (orden en preparación), 'Entrega' (en proceso de entrega) y 'Cobrar' (pendiente de cobro). La comanda podrá pasar por estos estados en el flujo definido por el negocio.
 
 **FR-011 Entrega parcial por producto.** El sistema permitirá marcar la entrega de productos de forma parcial e individual dentro de la comanda (ej: entregar los primeros dos productos 'Comer aquí' y dejar pendiente el de 'Llevar' para el final).

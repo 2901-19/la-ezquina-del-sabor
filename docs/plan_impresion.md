@@ -472,6 +472,11 @@ La matriz caso por caso está en `docs/MATRIZ_PRUEBAS.md` (sección
 6. **Menor:** `sistema/auditoria.blade.php` usa `preXhr` para sus filtros, que no
    se aplican en el primer `draw` (queda invisible porque arranca sin filtros).
    La pantalla de impresora ya usa `ajax.data`.
+7. **`requisitos.md` FR-009 dice que la comanda imprime "teléfono en caso de
+   delivery"; el sistema no lo imprime (§2.13 y §12, decisión del negocio).** No
+   se toca `requisitos.md`: es el documento de máxima jerarquía y cambiarlo
+   requiere autorización del dueño. Queda pendiente su aclaración, y mientras
+   tanto la excepción vive aquí y en `docs/RUNBOOK.md` §4.7.
 
 ### 14.3 Deuda técnica asumida
 
