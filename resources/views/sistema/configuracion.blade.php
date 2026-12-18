@@ -43,8 +43,15 @@
     </div>
 
     {{-- Impresora --}}
-    <div class="panel" style="margin-bottom:20px;">
-        <div class="panel-head"><div class="panel-title">Impresora</div></div>
+    <div class="panel" id="impresora" style="margin-bottom:20px;">
+        <div class="panel-head">
+            <div class="panel-title">Impresora</div>
+            @can('permiso', 'configurar')
+                <a href="{{ route('sistema.impresora') }}" class="btn-ghost-brand btn-sm">
+                    <i class="bi bi-list-check"></i> Cola y pruebas
+                </a>
+            @endcan
+        </div>
         <div class="panel-body">
             <div class="filter-selects">
                 <div style="margin-bottom:16px;">
@@ -130,6 +137,29 @@
                 <input type="number" name="margen_default" class="form-control input-brand"
                     value="{{ isset($configs['params_precios']) ? json_decode($configs['params_precios'], true)['margen_default'] ?? 30 : 30 }}"
                     min="0" max="100" step="0.01" required>
+            </div>
+        </div>
+    </div>
+
+    {{-- Fidelización: el controlador exige estos dos campos, así que la pantalla
+         tiene que mostrarlos o Guardar configuración falla siempre. --}}
+    <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-head"><div class="panel-title">Puntos de fidelización</div></div>
+        <div class="panel-body">
+            <div class="field-2col">
+                <div>
+                    <label class="form-label-brand" for="regla_puntos">Puntos por cada 1 USD</label>
+                    <input type="number" id="regla_puntos" name="regla_puntos" class="form-control input-brand"
+                        value="{{ (int) ($configs['regla_puntos'] ?? 1) }}" min="0" step="1" required>
+                </div>
+                <div>
+                    <label class="form-label-brand" for="puntos_valor_usd">Valor de 1 punto (USD)</label>
+                    <input type="number" id="puntos_valor_usd" name="puntos_valor_usd" class="form-control input-brand"
+                        value="{{ $configs['puntos_valor_usd'] ?? '0.10' }}" min="0" step="0.01" required>
+                </div>
+            </div>
+            <div class="kpi-meta" style="margin-top:12px;">
+                El cliente acumula puntos al pagar y los canjea por descuento en Clientes → Tarjetas.
             </div>
         </div>
     </div>

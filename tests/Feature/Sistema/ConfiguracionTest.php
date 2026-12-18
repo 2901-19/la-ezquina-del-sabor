@@ -120,6 +120,55 @@ class ConfiguracionTest extends TestCase
         $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
     }
 
+    public function test_el_formulario_de_ajustes_envia_todos_los_campos_que_el_controlador_exige(): void
+    {
+        $html = $this->actingAs($this->user)->get('/sistema/configuracion')->assertStatus(200)->getContent();
+
+        $campos = [
+            'tasa_bcv', 'nombre_negocio', 'telefono_negocio', 'direccion_negocio', 'logo_path',
+            'impresora_tipo', 'impresora_nombre', 'impresora_equipo', 'impresora_puerto',
+            'impresora_host', 'impresora_puerto_red', 'ancho_papel',
+            'regla_puntos', 'puntos_valor_usd', 'margen_default',
+        ];
+
+        foreach ($campos as $campo) {
+            $this->assertMatchesRegularExpression(
+                '/name="'.preg_quote($campo, '/').'"/',
+                $html,
+                "el formulario no envía {$campo}: Guardar configuración daría 422"
+            );
+        }
+    }
+
+    public function test_guardar_el_canal_de_impresion_desde_la_pantalla(): void
+    {
+        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
+            'tasa_bcv' => 818,
+            'nombre_negocio' => 'La Esquina del Sabor',
+            'impresora_tipo' => 'compartida',
+            'impresora_nombre' => 'MPT-II',
+            'impresora_equipo' => 'localhost',
+            'ancho_papel' => '58',
+            'regla_puntos' => 1,
+            'puntos_valor_usd' => 0.1,
+            'margen_default' => 30,
+        ])->assertStatus(200);
+
+        $this->assertSame('compartida', Configuracion::obtener('impresora_tipo'));
+        $this->assertSame('MPT-II', Configuracion::obtener('impresora_nombre'));
+
+        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
+            'tasa_bcv' => 818,
+            'nombre_negocio' => 'La Esquina del Sabor',
+            'impresora_tipo' => 'ninguna',
+            'regla_puntos' => 1,
+            'puntos_valor_usd' => 0.1,
+            'margen_default' => 30,
+        ])->assertStatus(200);
+
+        $this->assertSame('ninguna', Configuracion::obtener('impresora_tipo'));
+    }
+
     public function test_actualizar_configuracion_rechaza_margen_fuera_de_rango(): void
     {
         $this->actingAs($this->user)->postJson('/sistema/configuracion', [
