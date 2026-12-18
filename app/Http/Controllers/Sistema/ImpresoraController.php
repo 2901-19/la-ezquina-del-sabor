@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Sistema;
 
 use App\Http\Controllers\Controller;
 use App\Models\Comanda;
+use App\Models\Configuracion;
 use App\Models\Impresion;
+use App\Services\Impresion\TransporteNulo;
 use App\Services\ImpresionService;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
@@ -40,6 +42,142 @@ class ImpresoraController extends Controller
             'documento' => $documento,
             'numero' => $impresion->comanda_id ? '#'.$impresion->comanda?->numero_correlativo_diario : (string) $impresion->tipo,
             'anchoMm' => $this->tickets->anchoMm(),
+        ]);
+    }
+
+    /**
+     * Pantalla operativa de la impresora: qué canal está activo, qué quedó
+     * pendiente y el historial de papeles.
+     */
+    public function index()
+    {
+        return view('sistema.impresora', [
+            'canal' => $this->canal(),
+            'pendientes' => Impresion::query()->pendientes()->count(),
+            'impresasHoy' => Impresion::where('estado', 'impresa')->whereDate('impresa_at', today())->count(),
+            'totalHoy' => Impresion::whereDate('created_at', today())->count(),
+        ]);
+    }
+
+    /**
+     * Contadores para refrescar la pantalla sin recargarla: después de imprimir
+     * una fila el operador necesita ver el número nuevo, no el de hace un minuto.
+     */
+    public function estado()
+    {
+        return response()->json([
+            'success' => true,
+            'canal' => $this->canal(),
+            'pendientes' => Impresion::query()->pendientes()->count(),
+            'impresasHoy' => Impresion::where('estado', 'impresa')->whereDate('impresa_at', today())->count(),
+            'totalHoy' => Impresion::whereDate('created_at', today())->count(),
+        ]);
+    }
+
+    /**
+     * @return array{tipo: string, etiqueta: string, descripcion: string, operativo: bool}
+     */
+    private function canal(): array
+    {
+        $tipo = (string) Configuracion::obtener('impresora_tipo', 'auto');
+        $transporte = $this->impresiones->transporte();
+
+        return [
+            'tipo' => $tipo,
+            'etiqueta' => match ($tipo) {
+                'compartida' => 'Impresora de Windows compartida',
+                'red' => 'Impresora de red (TCP)',
+                'serie' => 'Puerto serie',
+                'ninguna' => 'Sin impresora (solo pantalla)',
+                default => 'Puerto heredado de una configuración anterior',
+            },
+            'descripcion' => $transporte->descripcion(),
+            'operativo' => ! $transporte instanceof TransporteNulo,
+        ];
+    }
+
+    public function data(Request $request)
+    {
+        $consulta = Impresion::query()->with(['comanda', 'usuario']);
+
+        if ($request->boolean('pendientes')) {
+            $consulta->pendientes();
+        } else {
+            $consulta->orderByDesc('id');
+        }
+
+        if ($request->filled('tipo')) {
+            $consulta->where('tipo', $request->string('tipo')->toString());
+        }
+
+        if ($request->filled('estado')) {
+            $consulta->where('estado', $request->string('estado')->toString());
+        }
+
+        if ($request->filled('desde')) {
+            $consulta->whereDate('created_at', '>=', $request->date('desde'));
+        }
+
+        if ($request->filled('hasta')) {
+            $consulta->whereDate('created_at', '<=', $request->date('hasta'));
+        }
+
+        return datatables()->eloquent($consulta)
+            ->addColumn('hora', fn (Impresion $i) => $i->created_at?->format('d/m/Y H:i'))
+            ->addColumn('comanda', fn (Impresion $i) => $i->comanda_id
+                ? '#'.str_pad((string) (int) $i->comanda?->numero_correlativo_diario, 3, '0', STR_PAD_LEFT)
+                : '—')
+            ->addColumn('usuario_nombre', fn (Impresion $i) => $i->usuario?->nombre_completo ?? '—')
+            ->addColumn('detalle', fn (Impresion $i) => mb_strimwidth(strip_tags($this->primeraLinea($i)), 0, 60, '…'))
+            ->editColumn('created_at', fn (Impresion $i) => $i->created_at?->format('d/m/Y H:i'))
+            ->addColumn('acciones', fn (Impresion $i) => $this->acciones($i))
+            ->rawColumns(['acciones', 'detalle'])
+            ->make(true);
+    }
+
+    private function primeraLinea(Impresion $impresion): string
+    {
+        $lineas = $impresion->documento['lineas'] ?? [];
+
+        foreach ($lineas as $linea) {
+            $texto = trim((string) ($linea['texto'] ?? $linea['etiqueta'] ?? ''));
+
+            if ($texto !== '') {
+                return $texto.(isset($linea['monto']) ? ' · '.$linea['monto'] : '');
+            }
+        }
+
+        return $impresion->tipo;
+    }
+
+    private function acciones(Impresion $impresion): string
+    {
+        $ver = '<a class="icon-btn" href="'.route('impresiones.ver', $impresion).'" target="_blank" rel="noopener" title="Ver el papel"><i class="bi bi-file-text"></i></a>';
+
+        if ($impresion->esPendiente()) {
+            $ver .= '<button class="icon-btn" data-act="reintentar" data-id="'.$impresion->id.'" title="Reintentar"><i class="bi bi-arrow-repeat"></i></button>';
+            $ver .= '<button class="icon-btn" data-act="cancelar-impresion" data-id="'.$impresion->id.'" title="Cancelar"><i class="bi bi-x-lg"></i></button>';
+        }
+
+        if ($impresion->comanda_id && $impresion->usuario_id !== null && auth()->user()?->can('permiso', 'imprimir_comanda')) {
+            $ver .= '<button class="icon-btn" data-act="reimprimir-fila" data-id="'.$impresion->comanda->id.'" title="Reimprimir (DUPLICADO)"><i class="bi bi-printer-fill"></i></button>';
+        }
+
+        return $ver;
+    }
+
+    /**
+     * Ticket de prueba: sale por el canal configurado y deja fila en la cola, así
+     * el fallo queda documentado en vez de perderse en un alert().
+     */
+    public function prueba()
+    {
+        $impresion = $this->impresiones->imprimirPrueba();
+
+        return response()->json([
+            'success' => $impresion?->estado === 'impresa',
+            'message' => $this->impresiones->mensaje($impresion, 'ticket de prueba'),
+            'data' => ['impresion' => $this->impresiones->resumen($impresion)],
         ]);
     }
 

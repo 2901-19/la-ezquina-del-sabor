@@ -215,6 +215,14 @@ class ImpresionService
         );
     }
 
+    /** Encolar el ticket de prueba y mandarlo al canal en el mismo request. */
+    public function imprimirPrueba(?int $usuarioId = null): ?Impresion
+    {
+        $impresion = $this->encolarPrueba($usuarioId);
+
+        return $impresion === null ? null : $this->enviarAhora($impresion);
+    }
+
     /** Encola un documento ya construido (reimpresiones y tickets futuros). */
     public function encolarDocumento(
         DocumentoTicket $documento,

@@ -254,7 +254,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/sistema/configuracion/ticket-prueba', [TicketController::class, 'prueba'])->name('sistema.configuracion.ticket-prueba');
         Route::get('/sistema/backup', [BackupController::class, 'descargar'])->name('sistema.backup');
 
-        // Cola de impresión
+        // Pantalla Sistema → Impresora y su cola
+        Route::get('/sistema/impresora', [ImpresoraController::class, 'index'])->name('sistema.impresora');
+        Route::get('/sistema/impresora/data', [ImpresoraController::class, 'data'])->name('sistema.impresora.data');
+        Route::get('/sistema/impresora/estado', [ImpresoraController::class, 'estado'])->name('sistema.impresora.estado');
+        Route::post('/sistema/impresora/prueba', [ImpresoraController::class, 'prueba'])->name('sistema.impresora.prueba');
         Route::post('/impresiones/{impresion}/reintentar', [ImpresoraController::class, 'reintentar'])->name('impresiones.reintentar');
         Route::post('/impresiones/{impresion}/cancelar', [ImpresoraController::class, 'cancelar'])->name('impresiones.cancelar');
         Route::post('/impresiones/pendientes/imprimir', [ImpresoraController::class, 'imprimirTodas'])->name('impresiones.imprimir-todas');
