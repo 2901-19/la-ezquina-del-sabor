@@ -35,7 +35,8 @@ nada) y P11, la matriz de pruebas con el RUNBOOK de Windows.
 | Reimpresión | **Hecho (P8):** `POST /comandas/{id}/reimprimir` y `…/reimprimir-venta` crean una fila `duplicado = true` con el snapshot original y el sello `DUPLICADO HH:MM` bajo el número |
 | Pantalla | **Hecho (P10):** `GET /sistema/impresora` (permiso `configurar`) con canal, contadores, ticket de prueba, cola en DataTables y acciones reintentar / cancelar / imprimir todas |
 | Jornadas cerradas | **Hecho (P11):** `despachar()` marca `rezagado` el papel de una comanda cuya jornada ya cerró, en vez de imprimirlo |
-| Sin | Worker/service de Windows (P5, opcional) y validación física con la MPT-II en la PC de caja (`docs/RUNBOOK.md` §4.8) |
+| Hardware real | **Verificado (18/12/2026):** MPT-II imprimiendo comanda, adicional, duplicado, venta y prueba por **Bluetooth SPP** en Linux (`/dev/rfcomm0`), con el enlace y el grupo del puerto documentados en `docs/RUNBOOK.md` §4.4 |
+| Sin | Worker/service de Windows (P5, opcional) y el alta del canal en la PC de caja con Windows (`docs/RUNBOOK.md` §4.2 y §4.8) |
 
 Lo que cambia respecto a la versión inicial del plan: el navegador deja de
 formatear. El §2.6 ("un solo motor") se cumple en el servidor, y el transporte
@@ -451,10 +452,15 @@ La matriz caso por caso está en `docs/MATRIZ_PRUEBAS.md` (sección
 
 ### 14.2 Pendientes
 
-1. **Validación física en la PC de caja** (`docs/RUNBOOK.md` §4.8). Decide el
-   enlace (USB con COM, compartido con driver *Generic / Text Only*, o Bluetooth
-   SPP). Nada del código depende de esa decisión, pero el RUNBOOK no está
-   verificado contra hardware real.
+1. **Alta en la PC de caja (Windows)**, que es donde se opera: `docs/RUNBOOK.md`
+   §4.2 (canal compartido con driver *Generic / Text Only*) o §4.3 (`COMn` por
+   Bluetooth SPP). **El enlace Bluetooth sí quedó verificado con la impresora
+   real**, pero en Linux: comandas, ADICIONAL, DUPLICADO, venta y prueba salieron
+   por `/dev/rfcomm0` el 18/12/2026. Lo que falta es la parte de Windows y el
+   pre-vuelo de §4.8 en el local.
+   **Estilo del ticket:** hay un par de ajustes de layout pedidos después de ver
+   el papel; se trabajan en su propia rama desde `main` (§6 no cambia, solo
+   espaciado, orden y énfasis).
 2. **P5, worker residente — opcional y sin implementar.** Sin él la cola no se
    sola: alguien tiene que entrar a Sistema → Impresora y pulsar *Imprimir todas*.
    Si se quiere, el camino es un comando `impresiones:intentar` con latido

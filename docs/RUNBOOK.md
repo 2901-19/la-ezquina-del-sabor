@@ -161,7 +161,9 @@ fabricante.
 8. **Sistema → Impresora → Ticket de prueba**. Debe salir alineado, con tildes y
    la ñ legibles, y la fila queda marcada *impresa* en la grilla.
 
-Comprobación desde PowerShell (como el usuario que corre PHP):
+Comprobación desde PowerShell (como el usuario que corre PHP). El camino de
+Linux con la misma impresora sí está verificado con hardware (§4.4); el de
+Windows falta probarlo en la caja.
 
 ```powershell
 Get-Printer | Format-Table Name, Driver, Shared, PrintProcessor
