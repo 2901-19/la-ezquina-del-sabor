@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Comanda;
-use App\Models\Configuracion;
 use App\Services\DocumentoTicket;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
@@ -24,8 +23,6 @@ class TicketController extends Controller
         return view('tickets.comanda', [
             'documento' => $documento,
             'numero' => $this->tickets->numero($comanda),
-            'imprimir' => $request->boolean('imprimir', true),
-            'usarBluetooth' => (string) Configuracion::obtener('impresora_activa', '0') === '1',
             'anchoMm' => $this->tickets->anchoMm(),
         ]);
     }
@@ -55,8 +52,6 @@ class TicketController extends Controller
         return view('tickets.venta', [
             'documento' => $documento,
             'numero' => $this->tickets->numero($comanda),
-            'imprimir' => $request->boolean('imprimir', true),
-            'usarBluetooth' => (string) Configuracion::obtener('impresora_activa', '0') === '1',
             'anchoMm' => $this->tickets->anchoMm(),
         ]);
     }

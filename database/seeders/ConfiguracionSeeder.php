@@ -20,7 +20,6 @@ class ConfiguracionSeeder extends Seeder
             'logo_path' => 'images/logo.png',
 
             // Impresora
-            'impresora_activa' => '0',
             'impresora_nombre' => '',
             'impresora_tipo' => 'ninguna',
             'impresora_equipo' => '',

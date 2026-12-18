@@ -178,7 +178,7 @@ class ImpresionColaTest extends TestCase
         $this->cola->marcarError($fallback, 'Papel atascado');
 
         $otra = $this->cola->encolarPrueba();
-        $this->cola->marcarImpresa($otra, 'webserial');
+        $this->cola->marcarImpresa($otra, 'red');
 
         $pendientes = $this->cola->pendientes()->pluck('id')->all();
 

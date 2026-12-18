@@ -109,7 +109,6 @@ class ConfiguracionTest extends TestCase
             'telefono_negocio' => '0424-1234567',
             'direccion_negocio' => 'Av. Principal',
             'logo_path' => '',
-            'impresora_activa' => '1',
             'impresora_nombre' => 'EPSON TM-T20',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,
@@ -126,7 +125,6 @@ class ConfiguracionTest extends TestCase
         $this->actingAs($this->user)->postJson('/sistema/configuracion', [
             'tasa_bcv' => 950,
             'nombre_negocio' => 'La Esquina del Sabor',
-            'impresora_activa' => '1',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,
             'margen_default' => 150,

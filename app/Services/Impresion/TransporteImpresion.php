@@ -16,7 +16,7 @@ interface TransporteImpresion
      */
     public function enviar(string $bytes): void;
 
-    /** Valor de `impresiones.transporte`: serie | webserial | manual | nulo. */
+    /** Valor de `impresiones.transporte`: uno de `Impresion::TRANSPORTES`. */
     public function identificador(): string;
 
     /** Cómo se muestra el canal en pantalla. */

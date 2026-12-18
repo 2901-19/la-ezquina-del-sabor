@@ -111,14 +111,6 @@
                 </div>
             </div>
 
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand" for="impresora_activa">Autoimprimir al abrir el ticket (navegador)</label>
-                <select name="impresora_activa" id="impresora_activa" class="form-select select-brand">
-                    <option value="0" {{ ($configs['impresora_activa'] ?? '0') === '0' ? 'selected' : '' }}>Desactivada</option>
-                    <option value="1" {{ ($configs['impresora_activa'] ?? '0') === '1' ? 'selected' : '' }}>Activada</option>
-                </select>
-            </div>
-
             <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
                 <i class="bi bi-printer"></i> Ver ticket de prueba
             </a>
@@ -128,51 +120,6 @@
         </div>
     </div>
 
-
-    {{-- Respaldo: imprimir desde este navegador --}}
-    <div class="panel" style="margin-bottom:20px;">
-        <div class="panel-head"><div class="panel-title">Respaldo: imprimir desde este navegador</div></div>
-        <div class="panel-body">
-            <p class="help-text" id="btEstado" style="margin-bottom:12px;">Comprobando…</p>
-            <div class="filter-selects">
-                <button type="button" class="btn-primary-brand" id="btConectar">
-                    <i class="bi bi-bluetooth"></i> Conectar Bluetooth (BLE)
-                </button>
-                <button type="button" class="btn-primary-brand" id="btConectarSerial">
-                    <i class="bi bi-usb-serial"></i> Conectar puerto serie
-                </button>
-                <button type="button" class="btn-cancel" id="btProbar">
-                    <i class="bi bi-printer"></i> Imprimir prueba
-                </button>
-                <button type="button" class="btn-cancel" id="btDesconectar">Desconectar</button>
-            </div>
-            <p class="help-text" style="margin-top:12px;">
-                Requiere Chrome o Edge en el equipo de caja, con el sistema abierto en
-                <code>localhost</code> o HTTPS. Para la <strong>MPT-II</strong> (Bluetooth
-                clásico, PIN 0000): empareja la impresora en el sistema operativo y pulsa
-                <strong>Conectar puerto serie</strong>; en Linux usa
-                <code>sudo rfcomm bind 0 DC:0D:51:80:ED:B1</code>, en Windows elige el
-                puerto COM que crea el emparejamiento. El botón BLE es para impresoras que
-                exponen Bluetooth Low Energy. Si no hay impresora conectada se usa la
-                impresión del navegador.
-            </p>
-        </div>
-    </div>
-
-    {{-- Puntos --}}
-    <div class="panel" style="margin-bottom:20px;">
-        <div class="panel-head"><div class="panel-title">Regla de puntos</div></div>
-        <div class="panel-body">
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Puntos por cada $1 USD (ej. 1 = 1 punto por dólar) <span style="color:var(--danger)">*</span></label>
-                <input type="number" name="regla_puntos" class="form-control input-brand" value="{{ $configs['regla_puntos'] ?? '1' }}" min="0" required>
-            </div>
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Valor de cada punto (USD) <span style="color:var(--danger)">*</span></label>
-                <input type="number" name="puntos_valor_usd" class="form-control input-brand" value="{{ $configs['puntos_valor_usd'] ?? '0.10' }}" step="0.01" min="0" required>
-            </div>
-        </div>
-    </div>
 
     {{-- Parámetros de precios --}}
     <div class="panel" style="margin-bottom:20px;">
@@ -192,11 +139,12 @@
 @endsection
 
 @push('scripts')
-@vite('resources/js/impresora.js')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const selector = document.getElementById('impresora_tipo');
     const canales = document.querySelectorAll('.canal-canales');
+
+    if (!selector) return;
 
     function pintarCanal() {
         canales.forEach(function (bloque) {
@@ -206,71 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     selector.addEventListener('change', pintarCanal);
     pintarCanal();
-
-    const estadoEl = document.getElementById('btEstado');
-    if (!estadoEl) return;
-
-    const pruebaUrl = '{{ route('sistema.configuracion.ticket-prueba') }}';
-
-    const pintar = function (evento) {
-        const estado = evento?.detail || window.ImpresoraBT.estado();
-
-        if (!estado.disponible) {
-            estadoEl.textContent = 'Impresión directa no disponible: usa Chrome o Edge con localhost o HTTPS.';
-            return;
-        }
-
-        if (estado.conectado) {
-            estadoEl.textContent = 'Conectada: ' + (estado.nombre || 'impresora');
-        } else if (estado.nombre) {
-            estadoEl.textContent = 'Guardada: ' + estado.nombre + ' (sin conexión). Pulsa Conectar.';
-        } else {
-            estadoEl.textContent = 'Sin impresora conectada.';
-        }
-    };
-
-    window.addEventListener('impresora:estado', pintar);
-    pintar();
-
-    document.getElementById('btConectar').addEventListener('click', async function () {
-        this.disabled = true;
-        try {
-            await window.ImpresoraBT.conectarBluetooth();
-            showToast('Impresora conectada.', 'success');
-        } catch (error) {
-            showToast(error.message, 'error');
-        } finally {
-            this.disabled = false;
-            pintar();
-        }
-    });
-
-    document.getElementById('btConectarSerial').addEventListener('click', async function () {
-        this.disabled = true;
-        try {
-            await window.ImpresoraBT.conectarSerial();
-            showToast('Impresora conectada.', 'success');
-        } catch (error) {
-            showToast(error.message, 'error');
-        } finally {
-            this.disabled = false;
-            pintar();
-        }
-    });
-
-    document.getElementById('btProbar').addEventListener('click', async function () {
-        try {
-            await window.ImpresoraBT.imprimirUrl(pruebaUrl);
-            showToast('Ticket enviado a la impresora.', 'success');
-        } catch (error) {
-            showToast(error.message, 'error');
-        }
-    });
-
-    document.getElementById('btDesconectar').addEventListener('click', function () {
-        window.ImpresoraBT.desconectar();
-        pintar();
-    });
 });
 </script>
 @endpush
+

@@ -150,7 +150,6 @@ class AuditoriaTest extends TestCase
             'telefono_negocio' => '0412',
             'direccion_negocio' => 'Calle',
             'logo_path' => '',
-            'impresora_activa' => '0',
             'impresora_nombre' => '',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,

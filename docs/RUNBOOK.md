@@ -100,61 +100,94 @@ sudo systemctl enable --now la-esquina
 Los demás equipos de la LAN abren `http://192.168.1.10:8000`. Verificar que el
 firewall permita el puerto 8000 (`sudo ufw allow 8000/tcp`).
 
-## 4. Impresión térmica 80 mm
+## 4. Impresión térmica (MPT-II)
 
-1. Instalar el driver de la impresora (ESC/POS, 80 mm) y dejarla como
-   predeterminada del sistema.
-2. En el navegador de la estación, desactivar encabezados/pies de página al
-   imprimir.
-3. Probar desde **Sistema → Configuración → Probar impresión**: abre el ticket
-   de prueba en 80 mm con los datos del negocio.
-4. Comandas: botón de impresora en Pedidos/Cocina (`/comandas/{id}/ticket`).
-5. Ticket de venta: disponible al cerrar la comanda (`/comandas/{id}/ticket/venta`).
+**La impresora la maneja PHP en el servidor, no el navegador.** El sistema arma
+los bytes ESC/POS (`RendererEscpos`) y los escribe en el canal elegido en
+**Sistema → Configuración → Impresora → Canal de impresión**. No hace falta
+Chrome, ni Web Bluetooth, ni emparejamientos para imprimir: funciona igual aunque
+el sistema se abra desde otro equipo de la red.
 
-### Impresora móvil por Bluetooth (MPT-II)
+La impresora del local es una **HPRT MPT-II** (58 mm de papel, 48 mm imprimibles,
+32 caracteres por línea, CP850, sin cuchilla). Habla ESC/POS por **USB** o por
+**Bluetooth clásico (SPP)** — no es BLE.
 
-La impresora del local es una **HPRT MPT-II** (58 mm, 48 mm de ancho de
-impresión, 32 caracteres por línea, juego CP850). Usa **Bluetooth clásico
-(SPP)**, no Bluetooth Low Energy: el navegador no puede abrirla directamente
-por Web Bluetooth; se usa el **puerto serie virtual** que crea el sistema
-operativo al emparejarla (Web Serial de Chrome/Edge).
+### 4.1 Canales
 
-Requisitos:
+| Canal | Qué hay que poner | Cuándo usarlo |
+| --- | --- | --- |
+| **Impresora de Windows (compartida)** ← recomendado | Nombre compartido corto, sin espacios (p. ej. `MPT-II`), y el equipo (`localhost` si es la misma caja) | USB con driver de texto. Es el camino de `new_FactusEzperanzaVeliz` |
+| **Puerto serie** | `COM3` (Windows) o `/dev/rfcomm0` (Linux) | Bluetooth SPP, o USB que exponga COM (CH340/CP210x) |
+| **Impresora de red** | IP + puerto raw (9100) | Modelos con LAN/WiFi |
+| **Sin impresora** | — | La cola acumula; se imprime desde Sistema → Impresora |
 
-- Chrome o Edge en el equipo de caja, con el sistema abierto en
-  `http://localhost:8000` o por HTTPS. Web Serial no funciona en navegadores
-  móviles de Android ni en Safari.
-- Impresora emparejada en el sistema operativo (nombre `0000`, PIN `0000`;
-  MAC de ejemplo `DC:0D:51:80:ED:B1`).
+### 4.2 Windows: canal compartido (la caja de producción)
 
-Emparejar y crear el puerto:
+1. Conectar la MPT-II por USB y encenderla.
+2. **Panel de control → Dispositivos e impresoras → Agregar impresora** →
+   elegir el puerto que creó el USB.
+3. En el listado de controladores: fabricante **Generic**, modelo
+   **Generic / Text Only**. Este driver manda los bytes sin reinterpretarlos; con
+   un driver "de foto" el ticket sale como basura.
+4. **Propiedades de la impresora → Compartir** → marcar *Compartir esta
+   impresora* y escribir el nombre exacto: `MPT-II`.
+5. **Propiedades → Seguridad**: que el usuario que corre PHP tenga permiso
+   *Imprimir* (agregar `Everyone` si hace falta).
+6. En el sistema: **Sistema → Configuración → Impresora** → Canal
+   *Impresora de Windows (compartida)*, nombre `MPT-II`, ancho **58 mm** →
+   Guardar.
+7. **Sistema → Impresora → Imprimir prueba**. Sale el ticket de prueba con
+   acentos y la línea de 32 caracteres alineada.
 
-- **Linux (BlueZ)**:
-  ```bash
-  bluetoothctl
-  # power on; scan on; pair 00:00:00:00:00:00 (PIN 0000); trust <MAC>; exit
-  sudo rfcomm bind 0 <MAC>
-  ```
-  Queda `/dev/rfcomm0`. El usuario que corre Chrome debe tener permiso de
-  lectura/escritura sobre ese dispositivo (grupo `dialout`).
-- **Windows**: emparejar desde Configuración → Bluetooth. El sistema crea
-  "Standard Serial over Bluetooth link (COMx)". Anotar ese COM.
+Comprobación desde PowerShell:
 
-Configuración en el sistema:
+```powershell
+Get-Printer | Format-Table Name, Driver, Shared
+Get-Printer -Name "MPT-II" -ErrorAction SilentlyContinue   # debe aparecer
+```
 
-1. **Sistema → Configuración → Impresora**: ancho del papel **58 mm** (32
-   caracteres; es el valor por defecto).
-2. En **Impresora Bluetooth**, pulsar **Conectar puerto serie** y elegir el
-   puerto (`/dev/rfcomm0` o el `COMx`) en el diálogo de Chrome.
-3. **Imprimir prueba** debe sacar el ticket de prueba.
-4. Con **Estado = Activada**, al abrir un ticket el sistema intenta imprimir
-   directo; si no hay impresora conectada, usa la impresión del navegador.
+### 4.3 Windows: canal por puerto serie (Bluetooth)
 
-El ticket de cocina y el de venta también tienen el botón **Bluetooth**, que
-pide el puerto si hace falta y luego imprime.
+1. **Configuración → Bluetooth → Agregar dispositivo** → `MPT-II`, PIN `0000`.
+2. Panel de control → **Dispositivos e impresoras → Impresora MPT-II →
+   Propiedades → Puertos**: activar *Enable legacy serial* / revisar en el
+   Administrador de dispositivos el puerto **Standard Serial over Bluetooth link
+   (COMx)**. Anotar ese `COMx`.
+3. En el sistema: Canal *Puerto serie* → `COM5` (el que corresponda), ancho
+   58 mm.
 
-El botón **Conectar Bluetooth (BLE)** queda para impresoras que sí expongan
-Bluetooth Low Energy; la MPT-II no aparece en ese diálogo.
+### 4.4 Linux (equipo de desarrollo)
+
+```bash
+bluetoothctl              # power on; scan on; pair <MAC>; trust <MAC>; exit
+sudo rfcomm bind 0 <MAC>  # crea /dev/rfcomm0
+sudo usermod -aG dialout $USER
+```
+
+Canal *Puerto serie* → `/dev/rfcomm0`. Para el canal compartido en Linux se
+necesita la ruta `smb://equipo/impresora` (usa `smbclient`); si no, usar serie o
+red.
+
+### 4.5 Qué pasa cuando falla
+
+- La operación (crear comanda, cobrar) **nunca** se revierte por la impresora:
+  el trabajo queda en la tabla `impresiones` con `estado = error` y el motivo.
+- **Sistema → Impresora** lista los pendientes del día y permite
+  *Reintentar* / *Imprimir todas* / *Reimprimir (DUPLICADO)*.
+- Ver el documento tal como lo recibirá el papel:
+  `/comandas/{id}/ticket?formato=texto` (texto) o `?formato=escpos` (bytes).
+
+### 4.6 Solución de problemas
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| Imprime caracteres sueltos o símbolos | Driver "de foto" en vez de texto | Reinstalar con **Generic / Text Only** (§4.2 paso 3) |
+| Imprime en blanco | Papel al revés o rollo agotado | La cara térmica va contra el cabezal |
+| Tardísimo, letra por letra | Spool activo | Propiedades → Avanzado → *Imprimir directamente* |
+| `No se pudo enviar a \\localhost\MPT-II` | Nombre compartido mal escrito o sin permiso | Comparar con `Get-Printer`; repetir §4.2 paso 5 |
+| `No se pudo abrir COM5` | Bluetooth caído o puerto secuestrado | Reemparejar, o usar el canal compartido por USB |
+| Acentos raros | Impresora en otra tabla de códigos | El sistema fija CP850 (`ESC t 2`); probar `?formato=texto` para descartar el papel |
+| No corta | La MPT-II no tiene cuchilla | El ticket termina con 3 líneas en blanco para romper a mano |
 
 ## 6. Operación diaria
 

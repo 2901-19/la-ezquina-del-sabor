@@ -11,8 +11,6 @@
         "vite": "^6.0.0"
     },
     "dependencies": {
-        "@point-of-sale/webbluetooth-receipt-printer": "^2.1.0",
-        "@point-of-sale/webserial-receipt-printer": "^2.0.0",
         "@popperjs/core": "^2.11.8",
         "alpinejs": "^3.17.6",
         "bootstrap": "^5.3.3",

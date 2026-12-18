@@ -7,6 +7,6 @@
 </head>
 <body>
     @include('tickets._documento', ['documento' => $documento])
-    @include('tickets._acciones', ['imprimir' => $imprimir, 'usarBluetooth' => $usarBluetooth])
+    @include('tickets._acciones')
 </body>
 </html>

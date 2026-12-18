@@ -24,8 +24,8 @@ solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
 | Endpoints | `GET /comandas/{id}/ticket?formato=texto\|escpos`, `…/ticket/venta?formato=…`, `GET /sistema/configuracion/ticket-prueba?formato=escpos` |
 | Cola | Tabla `impresiones` (snapshot inmutable, destino, transporte, estado, intentos, error, duplicado) + `ImpresionService`: encolar, reimprimir, reintentar, pendientes, historial, `bytes()`, `despachar()` |
 | Transportes | `TransporteImpresion` (interface) con `ImpresoraCompartida` (`\\localhost\Nombre`), `RedImpresora` (TCP 9100), `PuertoSerie` (`\\.\COMn` o `/dev/rfcomm0`), `Registro` (tests) y `TransporteNulo`. `impresora_tipo` + `impresora_nombre` / `impresora_host` / `impresora_puerto` eligen el canal, y `ImpresionService::enviarAhora()` imprime dentro del request |
-| `resources/js/impresora.js` | Web Serial y Web Bluetooth **como canales tontos**: piden `?formato=escpos` y entregan los bytes crudos (`imprimirBytes`). El encoder de npm ya no se usa en el navegador |
-| Configuracion | `ancho_papel` (58), `impresora_tipo`, `impresora_nombre`, `impresora_equipo`, `impresora_host`, `impresora_puerto_red`, `impresora_puerto` y `impresora_activa` (esta última solo para el respaldo del navegador) |
+| `resources/js/impresora.js` | **Eliminado** (§12.1): el navegador dejó de ser canal de impresión y con él se fueron `@point-of-sale/webserial-receipt-printer` y `@point-of-sale/webbluetooth-receipt-printer` |
+| Configuracion | `ancho_papel` (58), `impresora_tipo`, `impresora_nombre`, `impresora_equipo`, `impresora_host`, `impresora_puerto_red`, `impresora_puerto`. `impresora_activa` ya no existe |
 | Disparo actual | Sigue siendo el navegador al abrir el ticket; P6 lo mueve al servidor, en el mismo request de la operación (§12.1) |
 | Sin | Worker/service de Windows, ADICIONAL por diff, pantalla Sistema → Impresora, venta solo Bs |
 
@@ -85,10 +85,11 @@ diseño deriva de esa frase.
    requiere permiso ni motivo.
 10. **El kanban de cocina no muestra estado de impresión.** La trazabilidad
     vive en la cola (§7) y en la pantalla de impresora.
-11. **Transporte principal: worker local** (proceso residente en la caja) que
-    escribe bytes ESC/POS en el puerto COM configurado. **Web Serial en Chrome
-    queda como respaldo manual**: ya está implementado (§0) y no se reescribe,
-    solo pasa a ser secundario. En desarrollo (sin hardware) es la vía normal.
+11. **Transporte: PHP escribe en la impresora del sistema** (canal compartido
+    de Windows con driver *Generic / Text Only*, puerto serie `COMn`/`rfcomm` o
+    TCP 9100). El navegador **no imprime**: no hay Web Serial, ni Web Bluetooth,
+    ni emparejamientos. El intento ocurre en el mismo request de la operación,
+    con timeout corto; el worker residente queda opcional (P5).
 12. **Ancho de papel configurable** (58 mm → 32 columnas por defecto; 80 mm →
     42) y aplicado por igual al texto plano y a la vista HTML.
 13. **Excepción a FR-009**: `requisitos.md` pide teléfono en delivery dentro de
@@ -119,7 +120,7 @@ Nueva tabla `impresiones` (única migración del plan):
 | `comanda_id` | FK nullable | Nula en `prueba` |
 | `documento` | jsonb | **Snapshot** del documento impreso (no se re-deriva del estado actual al reimprimir) |
 | `destino` | enum | `cocina`, `caja` |
-| `transporte` | enum | `serie` (worker), `webserial` (navegador), `manual` (impreso por el receptor) |
+| `transporte` | enum | `compartida`, `red`, `serie` (los tres, PHP), `manual` (test/fake) y `nulo` |
 | `estado` | enum | `pendiente`, `impresa`, `error`, `cancelada`, `rezagado` (§5.8) |
 | `intentos` | smallint | Reinicios del worker |
 | `ultimo_error` | text nullable | Motivo legible (puerto ocupado, sin respuesta, papel atascado) |
@@ -149,7 +150,6 @@ Transporte (interface TransporteImpresion)
   ├─ ImpresoraCompartida (\\localhost\Nombre, driver Generic/Text Only)  ← principal
   ├─ RedImpresora        (TCP 9100, impresoras con LAN)
   ├─ PuertoSerie         (\\.\COMn o /dev/rfcomm0, MPT-II por serie/Bluetooth)
-  ├─ WebSerial / Web Bluetooth (Chrome de la caja, solo respaldo)
   └─ Registro            (tests: nunca abre hardware)
 ```
 
@@ -285,7 +285,7 @@ informa y el total no correspondería a lo pagado. `ABONO Bs` en negrita.
 | **P1** | Motor de documentos | Estructura única + render ESC/POS y HTML; `TicketController` sirve documento | El texto y el HTML salen del mismo origen; tests de texto estable; misma salida visual que hoy en venta/comanda |
 | **P2** | Comanda de cocina | Layout §6.1: número grande, bloques por tipo, cantidad en negrita, notas, sin teléfono ni precios, corte | Ticket impreso legible a 1 m; 32 columnas exactas; ñ/tildes correctas |
 | **P3** | Cola `impresiones` | Migración, estados, snapshot, `documento` inmutable | Toda impresión queda registrada; una comanda puede tener 1 comanda + N adicionales + N duplicados |
-| **P4** | Transporte serie | `TransporteImpresion`, `PuertoSerie` en Windows, `Registro` en tests; el `WebSerial` de §0 se ajusta a la misma interfaz | Escribe en `\\.\COMn` real y en el fake; sin dependencias nuevas de composer |
+| **P4** | Canales de impresión | `TransporteImpresion` + `ImpresoraCompartida` (`copy` a `\\localhost\Nombre`), `RedImpresora` (9100), `PuertoSerie`, `Registro`, `TransporteNulo`; Ajustes elige el canal | Escribe en un socket TCP real, en un archivo que hace de puerto y en el fake; sin dependencias nuevas de composer ni de npm |
 | **P2b** | Bytes ESC/POS | `RendererEscpos` (CP850, negrita, doble alto, corte) + `?formato=escpos`; el navegador manda bytes crudos | Assert sobre los bytes del endpoint, no sobre el DOM |
 | **P5** | *(opcional)* Reintento residente | Comando que vacía la cola + latido; servicio de Windows solo si se quiere sin intervención | Con la impresora apagada la cola acumula; `Imprimir todas` de P10 la vacía sin servicio; si se instala, el latido cae a rojo al morir el proceso |
 | **P6** | Autoimpresión | Crear comanda → encolar; aviso de fallo sin bloquear | La creación nunca falla por la impresora; el aviso aparece en la pantalla de origen |
@@ -316,14 +316,14 @@ commit atómico con Conventional Commits y su verificación (pint + tests + buil
    arranque) con la cuenta que tiene permiso sobre el COM.
 5. Configuración de energía: la PC de caja **no debe suspenderse** en el turno;
    sin esto, el servicio muere y la cola se acumula.
-6. `APP_URL=http://localhost:8000` en local: `localhost` es *secure context*,
-   así que Web Serial de respaldo funciona sin certificado.
+6. No hace falta certificado TLS: el canal de impresión es del servidor, así
+   que `http://192.168.1.10:8000` imprime igual desde cualquier equipo.
 
 ## 9. Riesgos y mitigaciones
 
 | Riesgo | Impacto | Mitigación |
 | --- | --- | --- |
-| Windows expone la MPT-II como impresora USB sin puerto COM | No hay escritura raw por USB | Usar Bluetooth SPP (COM) o mantener Web Serial; se decide en el pre-flight §8.1 |
+| Windows expone la MPT-II como impresora USB sin puerto COM | No hay escritura raw por USB | Canal **compartida** con driver *Generic / Text Only* (§4.2 del RUNBOOK): no necesita COM |
 | Impresora apagada / sin batería / sin papel | Comandas no llegan a cocina | Cola con reintentos + pendientes visibles + aviso sonoro |
 | Worker detenido sin que nadie lo note | Cola silenciosa | Latido con umbral, rojo en topbar cuando hay pendientes sin procesar |
 | Reimpresión interpretada como pedido nuevo | Cocina duplica platos | Sello `DUPLICADO` (§6.3) |
@@ -390,7 +390,7 @@ entrega, cola por sala de cocina, y el cambio al kanban de cocina.
 | Cuándo | Al confirmar la operación: se encola y **se intenta en el mismo request**, con timeout corto |
 | Si falla | La venta/comanda **no se pierde**: la fila queda en `error` con el motivo y se reimprime desde Sistema → Impresora |
 | Servicio residente | Pasa a **opcional** (P5). Solo hace falta si se quiere reintentar sin tocar la pantalla |
-| Web Serial / BLE | Respaldo de emergencia, no el camino normal (§13) |
+| Web Serial / BLE | **Eliminados**: `impresora.js` y sus dos paquetes npm fuera del proyecto; `impresora_activa` deja de existir |
 | Modelo de referencia | `new_FactusEzperanzaVeliz`: `PrinterService` + `WindowsPrintConnector`/`NetworkPrintConnector` y su RUNBOOK de driver compartido |
 
 No se adoptó `mike42/escpos-php`: este proyecto ya produce los bytes con
@@ -409,6 +409,6 @@ No se adoptó `mike42/escpos-php`: este proyecto ya produce los bytes con
 
 - El POS hoy abre el ticket en una pestaña nueva al crear la comanda; con P6
   ese enlace pasa a ser opcional (secundario frente a la autoimpresión).
-- `impresora_nombre` e `impresora_activa` quedan reemplazados por la
-  configuración de puerto del worker + `ancho_papel`; migración de esos
-  valores en P10.
+- ~~`impresora_nombre` e `impresora_activa`~~: `impresora_activa` se eliminó con
+  el canal del navegador; `impresora_nombre` ahora es el nombre de la impresora
+  compartida de Windows, y `impresora_tipo` define el canal.
