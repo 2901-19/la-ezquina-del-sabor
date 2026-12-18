@@ -430,3 +430,66 @@ No se adoptó `mike42/escpos-php`: este proyecto ya produce los bytes con
 - ~~`impresora_nombre` e `impresora_activa`~~: `impresora_activa` se eliminó con
   el canal del navegador; `impresora_nombre` ahora es el nombre de la impresora
   compartida de Windows, y `impresora_tipo` define el canal.
+
+## 14. Cierre del módulo (P11): verificación, pendientes y deuda
+
+### 14.1 Verificación ejecutada
+
+| Comprobación | Resultado |
+| --- | --- |
+| `php artisan test` | **366 pruebas / 1.595 aserciones**, todas verdes (PostgreSQL `la_ezquina_del_sabor_test`) |
+| Pruebas del módulo de impresión | 69 en `tests/Feature/Impresiones/` + 14 en `tests/Feature/Comandas/Ticket*.php` |
+| `./vendor/bin/pint --test` | limpio |
+| `npm run build` | sin errores |
+| `php artisan migrate:fresh --seed` y `php artisan db:seed` | reproducibles y **idempotentes** (contadores idénticos al re-sembrar) |
+| Higiene en los archivos tocados | sin `dd(`, `dump(`, `var_dump`, `console.log` ni `TODO`/`FIXME` |
+| Pantalla en Chrome | Sistema → Impresora, Pedidos y Cocina sin errores de consola; acciones probadas una por una (prueba, reintentar, imprimir todas, cancelar, reimprimir) |
+| Papeles reales en desarrollo | comanda, adicional, duplicado, venta y abono generados contra un archivo que hace de puerto y leídos en CP850 |
+
+La matriz caso por caso está en `docs/MATRIZ_PRUEBAS.md` (sección
+*Impresión (plan_impresion, P1–P11)*), con los 18 casos del §11 y su prueba.
+
+### 14.2 Pendientes
+
+1. **Validación física en la PC de caja** (`docs/RUNBOOK.md` §4.8). Decide el
+   enlace (USB con COM, compartido con driver *Generic / Text Only*, o Bluetooth
+   SPP). Nada del código depende de esa decisión, pero el RUNBOOK no está
+   verificado contra hardware real.
+2. **P5, worker residente — opcional y sin implementar.** Sin él la cola no se
+   sola: alguien tiene que entrar a Sistema → Impresora y pulsar *Imprimir todas*.
+   Si se quiere, el camino es un comando `impresiones:intentar` con latido
+   (30-60 s) instalado como servicio de Windows (NSSM o Task Scheduler en
+   arranque) y un contador rojo en el topbar cuando haya pendientes viejas.
+3. **Aviso de pendientes fuera de la pantalla.** Hoy el operador debe abrir
+   Sistema → Impresora para enterarse de que la impresora está apagada; no hay
+   latido en el topbar. Depende de P5 para ser útil de verdad.
+4. **El POS no reimprime ni cobra**: el cobro con la pregunta *Imprimir / No
+   imprimir* y la reimprisión viven en Comandas → Pedidos, que es donde se cierra
+   la venta. El enlace "Ver comanda" del POS sigue abriendo el documento.
+5. **Abonos desde Créditos no imprimen recibo.** El recibo de abono (§6.5) sale
+   al cobrar una comanda a medias; el abono de crédito registrado en la ficha del
+   cliente no encola nada.
+6. **Menor:** `sistema/auditoria.blade.php` usa `preXhr` para sus filtros, que no
+   se aplican en el primer `draw` (queda invisible porque arranca sin filtros).
+   La pantalla de impresora ya usa `ajax.data`.
+
+### 14.3 Deuda técnica asumida
+
+- `ImpresionService` concentra encolar, despachar, reintentar, diff de adicionales,
+  resumen y mensajes. Funciona y está cubierta por pruebas; si entra P5 conviene
+  separar *cola* de *despacho*.
+- `despachar()` suma `intentos` pero no los limita: no hay "dejar de intentar"
+  automático. Es correcto mientras el reintento sea humano, y habría que fijar un
+  tope si se instala el worker.
+- `PuertoSerie` abre el dispositivo con `fopen` y escribe sin poner timeout de
+  puerto, y `ImpresoraCompartida` delega en `copy()`. En Windows un COM colgado o
+  un spooler atascado puede estirar el request de crear la comanda hasta lo que
+  decida el sistema operativo; solo `RedImpresora` se acota (3 s de conexión).
+  Si en sitio se ve el mostrador congelado, la corrección es mover el despacho a
+  P5 o envolver la escritura con `set_time_limit(3)` en el servicio.
+- `RendererEscpos` convierte a CP850: los caracteres fuera de esa tabla (emojis,
+  algunos símbolos) se sustituyen en silencio. Es el comportamiento esperado de la
+  impresora, no un bug, pero conviene saberlo al escribir notas de producto.
+- El estado `rezagado` no se re-intenta nunca por diseño: si una comanda queda con
+  papel rezagado y el negocio lo quiere imprimir, se reimprime desde Pedidos
+  (sale con sello `DUPLICADO`).
