@@ -7,7 +7,9 @@ use App\Models\Configuracion;
 use App\Models\Impresion;
 use App\Models\Jornada;
 use App\Services\Impresion\ImpresionFallo;
+use App\Services\Impresion\ImpresoraCompartida;
 use App\Services\Impresion\PuertoSerie;
+use App\Services\Impresion\RedImpresora;
 use App\Services\Impresion\TransporteImpresion;
 use App\Services\Impresion\TransporteNulo;
 use Illuminate\Database\Eloquent\Collection;
@@ -150,14 +152,40 @@ class ImpresionService
     }
 
     /**
-     * Canal configurado en Ajustes. Sin puerto definido devuelve el transporte
-     * nulo, que avisa en vez de abrir un dispositivo inventado.
+     * Canal configurado en Ajustes → Impresora. `impresora_tipo` manda; sin
+     * canal definido devuelve el transporte nulo, que avisa en vez de abrir un
+     * dispositivo inventado.
      */
     public function transporte(): TransporteImpresion
     {
-        $puerto = trim((string) Configuracion::obtener('impresora_puerto', ''));
+        $tipo = (string) Configuracion::obtener('impresora_tipo', 'ninguna');
 
-        return $puerto === '' ? new TransporteNulo : new PuertoSerie($puerto);
+        return match ($tipo) {
+            'compartida' => new ImpresoraCompartida(
+                (string) Configuracion::obtener('impresora_nombre', ''),
+                (string) Configuracion::obtener('impresora_equipo', ''),
+            ),
+            'red' => new RedImpresora(
+                (string) Configuracion::obtener('impresora_host', ''),
+                (int) Configuracion::obtener('impresora_puerto_red', (string) RedImpresora::PUERTO_RAW),
+            ),
+            'serie' => new PuertoSerie((string) Configuracion::obtener('impresora_puerto', '')),
+            // Instalaciones que solo definieron el puerto: siguen imprimiendo.
+            'ninguna' => trim((string) Configuracion::obtener('impresora_puerto', '')) !== ''
+                ? new PuertoSerie((string) Configuracion::obtener('impresora_puerto', ''))
+                : new TransporteNulo,
+            default => new TransporteNulo,
+        };
+    }
+
+    /**
+     * Encolado + intento en el mismo request: la comanda no espera al navegador
+     * ni a un servicio. Si el canal falla, la fila queda en `error` con el
+     * motivo y se puede reintentar desde la pantalla de impresora.
+     */
+    public function enviarAhora(Impresion $impresion): Impresion
+    {
+        return $this->despachar($impresion, $this->transporte());
     }
 
     /**

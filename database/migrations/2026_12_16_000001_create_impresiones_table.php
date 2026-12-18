@@ -18,7 +18,7 @@ return new class extends Migration
             // no el estado actual de la comanda.
             $table->json('documento');
             $table->enum('destino', ['cocina', 'caja'])->default('caja');
-            $table->enum('transporte', ['serie', 'webserial', 'manual'])->nullable();
+            $table->enum('transporte', ['compartida', 'red', 'serie', 'webserial', 'webbluetooth', 'manual', 'nulo'])->nullable();
             $table->enum('estado', ['pendiente', 'impresa', 'error', 'cancelada', 'rezagado'])->default('pendiente');
             $table->unsignedSmallInteger('intentos')->default(0);
             $table->text('ultimo_error')->nullable();

@@ -12,7 +12,7 @@ class Impresion extends Model
 
     public const DESTINOS = ['cocina', 'caja'];
 
-    public const TRANSPORTES = ['serie', 'webserial', 'manual'];
+    public const TRANSPORTES = ['compartida', 'red', 'serie', 'webserial', 'webbluetooth', 'manual', 'nulo'];
 
     public const ESTADOS = ['pendiente', 'impresa', 'error', 'cancelada', 'rezagado'];
 

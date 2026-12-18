@@ -23,10 +23,10 @@ solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
 | Vistas | `tickets/_documento.blade.php` recorre el mismo documento; `comanda.blade.php` y `venta.blade.php` son tres includes |
 | Endpoints | `GET /comandas/{id}/ticket?formato=texto\|escpos`, `…/ticket/venta?formato=…`, `GET /sistema/configuracion/ticket-prueba?formato=escpos` |
 | Cola | Tabla `impresiones` (snapshot inmutable, destino, transporte, estado, intentos, error, duplicado) + `ImpresionService`: encolar, reimprimir, reintentar, pendientes, historial, `bytes()`, `despachar()` |
-| Transportes | `TransporteImpresion` (interface) con `PuertoSerie` (`\\.\COMn` / `/dev/…`), `Registro` (tests) y `TransporteNulo`; `Configuracion.impresora_puerto` elige el canal |
+| Transportes | `TransporteImpresion` (interface) con `ImpresoraCompartida` (`\\localhost\Nombre`), `RedImpresora` (TCP 9100), `PuertoSerie` (`\\.\COMn` o `/dev/rfcomm0`), `Registro` (tests) y `TransporteNulo`. `impresora_tipo` + `impresora_nombre` / `impresora_host` / `impresora_puerto` eligen el canal, y `ImpresionService::enviarAhora()` imprime dentro del request |
 | `resources/js/impresora.js` | Web Serial y Web Bluetooth **como canales tontos**: piden `?formato=escpos` y entregan los bytes crudos (`imprimirBytes`). El encoder de npm ya no se usa en el navegador |
-| Configuracion | `ancho_papel` (58), `impresora_activa`, `impresora_nombre`, `impresora_puerto` |
-| Disparo actual | Sigue siendo el navegador al abrir el ticket; P6 lo mueve a la cola en el momento de confirmar |
+| Configuracion | `ancho_papel` (58), `impresora_tipo`, `impresora_nombre`, `impresora_equipo`, `impresora_host`, `impresora_puerto_red`, `impresora_puerto` y `impresora_activa` (esta última solo para el respaldo del navegador) |
+| Disparo actual | Sigue siendo el navegador al abrir el ticket; P6 lo mueve al servidor, en el mismo request de la operación (§12.1) |
 | Sin | Worker/service de Windows, ADICIONAL por diff, pantalla Sistema → Impresora, venta solo Bs |
 
 Lo que cambia respecto a la versión inicial del plan: el navegador deja de
@@ -146,9 +146,11 @@ Documento (TicketService)          →  estructura tipada, sin formato
   ├─ Renderer Html                   →  vista térmica (window.print / respaldo)
   └─ (futuro) Renderer Pdf           →  fuera de alcance
 Transporte (interface TransporteImpresion)
-  ├─ PuertoSerie   (Windows \\.\COMn, producción)
-  ├─ WebSerial     (Chrome de la caja, respaldo)
-  └─ Registro      (tests: nunca abre hardware)
+  ├─ ImpresoraCompartida (\\localhost\Nombre, driver Generic/Text Only)  ← principal
+  ├─ RedImpresora        (TCP 9100, impresoras con LAN)
+  ├─ PuertoSerie         (\\.\COMn o /dev/rfcomm0, MPT-II por serie/Bluetooth)
+  ├─ WebSerial / Web Bluetooth (Chrome de la caja, solo respaldo)
+  └─ Registro            (tests: nunca abre hardware)
 ```
 
 - El worker toma `impresiones` en `pendiente`, las marca `enviando`, escribe, y
@@ -285,7 +287,7 @@ informa y el total no correspondería a lo pagado. `ABONO Bs` en negrita.
 | **P3** | Cola `impresiones` | Migración, estados, snapshot, `documento` inmutable | Toda impresión queda registrada; una comanda puede tener 1 comanda + N adicionales + N duplicados |
 | **P4** | Transporte serie | `TransporteImpresion`, `PuertoSerie` en Windows, `Registro` en tests; el `WebSerial` de §0 se ajusta a la misma interfaz | Escribe en `\\.\COMn` real y en el fake; sin dependencias nuevas de composer |
 | **P2b** | Bytes ESC/POS | `RendererEscpos` (CP850, negrita, doble alto, corte) + `?formato=escpos`; el navegador manda bytes crudos | Assert sobre los bytes del endpoint, no sobre el DOM |
-| **P5** | Worker local | Comando residente + latido + reintentos + backoff; servicio de Windows | Con la impresora apagada encola; al encenderla imprime sola; el latido cae a rojo si el worker muere; no reimprime pendientes de jornadas cerradas |
+| **P5** | *(opcional)* Reintento residente | Comando que vacía la cola + latido; servicio de Windows solo si se quiere sin intervención | Con la impresora apagada la cola acumula; `Imprimir todas` de P10 la vacía sin servicio; si se instala, el latido cae a rojo al morir el proceso |
 | **P6** | Autoimpresión | Crear comanda → encolar; aviso de fallo sin bloquear | La creación nunca falla por la impresora; el aviso aparece en la pantalla de origen |
 | **P7** | ADICIONAL | Diff de líneas al editar comanda ya impresa | Solo imprime lo nuevo; si no hay líneas nuevas, no imprime |
 | **P8** | DUPLICADO | Reimpresión desde UI con snapshot original | Reimprime el contenido original + sello; no se confunde con un pedido nuevo |
@@ -379,7 +381,23 @@ entrega, cola por sala de cocina, y el cambio al kanban de cocina.
 | Combos | Una línea con el nombre del combo |
 | Servicio en la caja | Se instala en el despliegue, con el usuario presente (§8.4) |
 
-### 12.1 Pendiente de confirmar en sitio
+### 12.1 Impresión sin navegador (revisión del §2, confirmada por el negocio)
+
+| Punto | Decisión |
+| --- | --- |
+| Quién imprime | **PHP, desde el servidor local.** El navegador deja de ser el canal de impresión |
+| Canales | `compartida` (impresora de Windows con driver `Generic / Text Only`, `\\localhost\Nombre`), `serie` (`COMn` o `/dev/rfcomm0`), `red` (TCP 9100), `ninguna` |
+| Cuándo | Al confirmar la operación: se encola y **se intenta en el mismo request**, con timeout corto |
+| Si falla | La venta/comanda **no se pierde**: la fila queda en `error` con el motivo y se reimprime desde Sistema → Impresora |
+| Servicio residente | Pasa a **opcional** (P5). Solo hace falta si se quiere reintentar sin tocar la pantalla |
+| Web Serial / BLE | Respaldo de emergencia, no el camino normal (§13) |
+| Modelo de referencia | `new_FactusEzperanzaVeliz`: `PrinterService` + `WindowsPrintConnector`/`NetworkPrintConnector` y su RUNBOOK de driver compartido |
+
+No se adoptó `mike42/escpos-php`: este proyecto ya produce los bytes con
+`RendererEscpos`, y a los conectores se llega con `copy()` a la ruta compartida,
+`fsockopen()` al puerto 9100 y `fopen()` al COM — sin dependencias nuevas.
+
+### 12.2 Pendiente de confirmar en sitio
 
 1. **Enlace físico** (§8.1): USB con puerto COM o Bluetooth SPP. Se resuelve con
    la impresora en la mano; no cambia el plan, solo la configuración.

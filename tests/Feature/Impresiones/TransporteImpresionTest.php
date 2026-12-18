@@ -9,7 +9,9 @@ use App\Models\Role;
 use App\Models\Usuario;
 use App\Services\DocumentoTicket;
 use App\Services\Impresion\ImpresionFallo;
+use App\Services\Impresion\ImpresoraCompartida;
 use App\Services\Impresion\PuertoSerie;
+use App\Services\Impresion\RedImpresora;
 use App\Services\Impresion\Registro;
 use App\Services\Impresion\TransporteNulo;
 use App\Services\ImpresionService;
@@ -96,8 +98,9 @@ class TransporteImpresionTest extends TestCase
         $this->assertStringContainsString('No hay impresora configurada', $impresion->ultimo_error);
     }
 
-    public function test_el_puerto_configurado_es_el_canal_del_worker(): void
+    public function test_el_canal_configurado_manda(): void
     {
+        Configuracion::guardar('impresora_tipo', 'serie');
         Configuracion::guardar('impresora_puerto', 'COM3');
 
         $transporte = $this->cola->transporte();
@@ -105,6 +108,145 @@ class TransporteImpresionTest extends TestCase
         $this->assertInstanceOf(PuertoSerie::class, $transporte);
         $this->assertSame('COM3', $transporte->descripcion());
         $this->assertSame('serie', $transporte->identificador());
+
+        Configuracion::guardar('impresora_tipo', 'compartida');
+        Configuracion::guardar('impresora_nombre', 'MPT-II');
+
+        $compartida = $this->cola->transporte();
+
+        $this->assertInstanceOf(ImpresoraCompartida::class, $compartida);
+        $this->assertSame('compartida', $compartida->identificador());
+
+        Configuracion::guardar('impresora_tipo', 'red');
+        Configuracion::guardar('impresora_host', '192.168.1.50');
+
+        $this->assertSame('192.168.1.50:9100', $this->cola->transporte()->descripcion());
+
+        Configuracion::guardar('impresora_tipo', 'ninguna');
+        Configuracion::guardar('impresora_puerto', '');
+
+        $this->assertInstanceOf(TransporteNulo::class, $this->cola->transporte());
+    }
+
+    public function test_sin_canal_definido_un_puerto_conocido_sigue_imprimiendo(): void
+    {
+        Configuracion::guardar('impresora_puerto', 'COM4');
+
+        $this->assertInstanceOf(PuertoSerie::class, $this->cola->transporte());
+    }
+
+    public function test_la_impresora_compartida_apunta_al_recurso_de_windows(): void
+    {
+        // Nowdoc: las rutas UNC llevan backslash literales y el fijador de estilo no los toca.
+        $local = <<<'TXT'
+\\localhost\MPT-II
+TXT;
+        $remoto = <<<'TXT'
+\\caja1\Ticket
+TXT;
+        $otro = <<<'TXT'
+\\otro\ya
+TXT;
+
+        $this->assertSame($local, (new ImpresoraCompartida('MPT-II'))->recurso());
+        $this->assertSame($remoto, (new ImpresoraCompartida('Ticket', 'caja1'))->recurso());
+        $this->assertSame($otro, (new ImpresoraCompartida($otro))->recurso());
+        $this->assertSame('smb://caja1/Ticket', (new ImpresoraCompartida('smb://caja1/Ticket'))->recurso());
+
+        $comando = (new ImpresoraCompartida('smb://caja1/Ticket'))->comandoSmb('/tmp/ticket.bin');
+
+        $this->assertSame(['smbclient', 'smb://caja1/Ticket', '-N', '-m', 'SMB2', '-c', 'print /tmp/ticket.bin'], $comando);
+    }
+
+    public function test_un_nombre_de_impresora_inventado_no_llega_al_spooler(): void
+    {
+        foreach (['', '   ', 'Mal\Nombre', 'con;comilla'] as $nombre) {
+            try {
+                (new ImpresoraCompartida($nombre))->recurso();
+                $this->fail("Se esperaba un aviso para «{$nombre}»");
+            } catch (ImpresionFallo $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_escribe_los_bytes_en_una_impresora_de_red_real(): void
+    {
+        $servidor = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+        $this->assertNotFalse($servidor, "No se pudo abrir el puerto de prueba: {$error}");
+
+        $nombre = stream_socket_get_name($servidor, false);
+        [, $puerto] = explode(':', $nombre);
+
+        $impresion = $this->impresion();
+        $esperado = $this->cola->bytes($impresion);
+
+        (new RedImpresora('127.0.0.1', (int) $puerto))->enviar($esperado);
+
+        $cliente = @stream_socket_accept($servidor, 3);
+        fclose($servidor);
+
+        $this->assertNotFalse($cliente, 'La impresora de prueba nunca aceptó la conexión');
+
+        $recibido = '';
+
+        while (! feof($cliente)) {
+            $trozo = fread($cliente, 4096);
+
+            if ($trozo === false || $trozo === '') {
+                break;
+            }
+
+            $recibido .= $trozo;
+        }
+
+        fclose($cliente);
+
+        $this->assertSame($esperado, $recibido);
+        $this->assertStringContainsString(mb_convert_encoding('LA ESQUINA', 'CP850', 'UTF-8'), $recibido);
+    }
+
+    public function test_una_impresora_de_red_apagada_falla_rapido(): void
+    {
+        $servidor = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+        $nombre = stream_socket_get_name($servidor, false);
+        fclose($servidor);
+        [, $puerto] = explode(':', $nombre);
+
+        $inicio = microtime(true);
+
+        try {
+            (new RedImpresora('127.0.0.1', (int) $puerto, 1.0))->enviar('@');
+            $this->fail('Se esperaba un aviso de conexión');
+        } catch (ImpresionFallo $e) {
+            $this->assertStringContainsString('No se pudo conectar', $e->getMessage());
+        }
+
+        $this->assertLessThan(2.0, microtime(true) - $inicio, 'El cobro no puede quedar colgado de la impresora');
+    }
+
+    /**
+     * La lista del modelo y el enum de la tabla son la misma verdad: si se
+     * agrega un canal y se olvida la migración, la cola reventaría en producción.
+     */
+    public function test_canal_registered_is_a_real_column_value(): void
+    {
+        foreach (Impresion::TRANSPORTES as $canal) {
+            $esta = $this->cola->marcarImpresa($this->impresion(), $canal);
+            $this->assertSame($canal, $esta->fresh()->transporte);
+        }
+    }
+
+    public function test_la_cola_registra_el_canal_que_uso(): void
+    {
+        Configuracion::guardar('impresora_tipo', 'compartida');
+        Configuracion::guardar('impresora_nombre', 'MPT-II');
+        $impresion = $this->impresion();
+
+        $esta = $this->cola->marcarImpresa($impresion, $this->cola->transporte()->identificador());
+
+        $this->assertSame('compartida', $esta->fresh()->transporte);
+        $this->assertContains($esta->transporte, Impresion::TRANSPORTES);
     }
 
     public function test_los_nombres_de_puerto_se_normalizan_para_windows(): void

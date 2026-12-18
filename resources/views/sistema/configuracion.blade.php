@@ -46,35 +46,81 @@
     <div class="panel" style="margin-bottom:20px;">
         <div class="panel-head"><div class="panel-title">Impresora</div></div>
         <div class="panel-body">
+            <div class="filter-selects">
+                <div style="margin-bottom:16px;">
+                    <label class="form-label-brand" for="impresora_tipo">Canal de impresión</label>
+                    <select name="impresora_tipo" id="impresora_tipo" class="form-select select-brand">
+                        @foreach (['ninguna' => 'Sin impresora (solo pantalla)', 'compartida' => 'Impresora de Windows (compartida)', 'serie' => 'Puerto serie (COM / rfcomm)', 'red' => 'Impresora de red (TCP 9100)'] as $valor => $etiqueta)
+                            <option value="{{ $valor }}" {{ ($configs['impresora_tipo'] ?? 'ninguna') === $valor ? 'selected' : '' }}>{{ $etiqueta }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div style="margin-bottom:16px;">
+                    <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
+                    <select name="ancho_papel" id="ancho_papel" class="form-select select-brand">
+                        <option value="80" {{ ($configs['ancho_papel'] ?? '58') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
+                        <option value="58" {{ ($configs['ancho_papel'] ?? '58') === '58' ? 'selected' : '' }}>58 mm (32 caracteres)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="canal-canales" data-canal="compartida">
+                <div class="filter-selects">
+                    <div style="margin-bottom:16px;">
+                        <label class="form-label-brand" for="impresora_nombre">Nombre de la impresora compartida</label>
+                        <input type="text" id="impresora_nombre" name="impresora_nombre" class="form-control input-brand"
+                            placeholder="MPT-II" value="{{ $configs['impresora_nombre'] ?? '' }}">
+                    </div>
+                    <div style="margin-bottom:16px;">
+                        <label class="form-label-brand" for="impresora_equipo">Equipo (opcional)</label>
+                        <input type="text" id="impresora_equipo" name="impresora_equipo" class="form-control input-brand"
+                            placeholder="localhost" value="{{ $configs['impresora_equipo'] ?? '' }}">
+                    </div>
+                </div>
+                <p class="help-text">
+                    Instala la impresora en Windows con el driver <code>Generic / Text Only</code> y
+                    compártela con un nombre corto, sin espacios. PHP copia el ticket al recurso
+                    <code>\\localhost\Nombre</code>: no hace falta Chrome ni emparejamientos.
+                </p>
+            </div>
+
+            <div class="canal-canales" data-canal="serie">
+                <div style="margin-bottom:16px;">
+                    <label class="form-label-brand" for="impresora_puerto">Puerto serie</label>
+                    <input type="text" id="impresora_puerto" name="impresora_puerto" class="form-control input-brand"
+                        placeholder="COM3 o /dev/rfcomm0" value="{{ $configs['impresora_puerto'] ?? '' }}">
+                </div>
+                <p class="help-text">
+                    Para la <strong>MPT-II por Bluetooth</strong>: empareja (PIN <code>0000</code>) y crea el
+                    puerto COM saliente. Por USB, el puerto que muestre el Administrador de dispositivos.
+                </p>
+            </div>
+
+            <div class="canal-canales" data-canal="red">
+                <div class="filter-selects">
+                    <div style="margin-bottom:16px;">
+                        <label class="form-label-brand" for="impresora_host">IP de la impresora</label>
+                        <input type="text" id="impresora_host" name="impresora_host" class="form-control input-brand"
+                            placeholder="192.168.1.100" value="{{ $configs['impresora_host'] ?? '' }}">
+                    </div>
+                    <div style="margin-bottom:16px;">
+                        <label class="form-label-brand" for="impresora_puerto_red">Puerto raw</label>
+                        <input type="number" id="impresora_puerto_red" name="impresora_puerto_red" class="form-control input-brand"
+                            value="{{ $configs['impresora_puerto_red'] ?? '9100' }}">
+                    </div>
+                </div>
+            </div>
+
             <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Estado</label>
-                <select name="impresora_activa" class="form-select select-brand">
+                <label class="form-label-brand" for="impresora_activa">Autoimprimir al abrir el ticket (navegador)</label>
+                <select name="impresora_activa" id="impresora_activa" class="form-select select-brand">
                     <option value="0" {{ ($configs['impresora_activa'] ?? '0') === '0' ? 'selected' : '' }}>Desactivada</option>
                     <option value="1" {{ ($configs['impresora_activa'] ?? '0') === '1' ? 'selected' : '' }}>Activada</option>
                 </select>
             </div>
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand" for="impresora_nombre">Nombre de impresora</label>
-                <input type="text" id="impresora_nombre" name="impresora_nombre" class="form-control input-brand" value="{{ $configs['impresora_nombre'] ?? '' }}">
-            </div>
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand" for="impresora_puerto">Puerto de la impresora (worker)</label>
-                <input type="text" id="impresora_puerto" name="impresora_puerto" class="form-control input-brand"
-                    placeholder="COM3 o /dev/rfcomm0" value="{{ $configs['impresora_puerto'] ?? '' }}">
-                <div class="form-text">
-                    Lo usa el servicio local que imprime solo. Déjalo vacío si prefieres imprimir
-                    desde este navegador.
-                </div>
-            </div>
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
-                <select name="ancho_papel" id="ancho_papel" class="form-select select-brand">
-                    <option value="80" {{ ($configs['ancho_papel'] ?? '58') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
-                    <option value="58" {{ ($configs['ancho_papel'] ?? '58') === '58' ? 'selected' : '' }}>58 mm (32 caracteres)</option>
-                </select>
-            </div>
+
             <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
-                <i class="bi bi-printer"></i> Probar impresión
+                <i class="bi bi-printer"></i> Ver ticket de prueba
             </a>
             <a href="{{ route('sistema.backup') }}" class="btn-cancel" style="margin-left:8px;">
                 <i class="bi bi-download"></i> Descargar respaldo
@@ -83,9 +129,9 @@
     </div>
 
 
-    {{-- Impresora Bluetooth --}}
+    {{-- Respaldo: imprimir desde este navegador --}}
     <div class="panel" style="margin-bottom:20px;">
-        <div class="panel-head"><div class="panel-title">Impresora Bluetooth</div></div>
+        <div class="panel-head"><div class="panel-title">Respaldo: imprimir desde este navegador</div></div>
         <div class="panel-body">
             <p class="help-text" id="btEstado" style="margin-bottom:12px;">Comprobando…</p>
             <div class="filter-selects">
@@ -149,6 +195,18 @@
 @vite('resources/js/impresora.js')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const selector = document.getElementById('impresora_tipo');
+    const canales = document.querySelectorAll('.canal-canales');
+
+    function pintarCanal() {
+        canales.forEach(function (bloque) {
+            bloque.style.display = bloque.dataset.canal === selector.value ? '' : 'none';
+        });
+    }
+
+    selector.addEventListener('change', pintarCanal);
+    pintarCanal();
+
     const estadoEl = document.getElementById('btEstado');
     if (!estadoEl) return;
 
