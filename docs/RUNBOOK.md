@@ -121,44 +121,96 @@ La impresora del local es una **HPRT MPT-II** (58 mm de papel, 48 mm imprimibles
 | **Impresora de red** | IP + puerto raw (9100) | Modelos con LAN/WiFi |
 | **Sin impresora** | — | Apaga el canal aunque quede un puerto guardado: la cola acumula y se imprime desde Sistema → Impresora |
 
+En Windows no existe `/dev/rfcomm0`: los canales válidos son **compartida** (el
+recomendado, §4.2) y **serie** con el `COMn` que crea el Bluetooth (§4.3).
+
 Un registro sin `impresora_tipo` (instalación anterior a este módulo) queda en
 `auto`: usa el puerto serie si hay uno definido. Elegir **Sin impresora** sí lo
 desactiva, aunque el puerto siga escrito.
 
 ### 4.2 Windows: canal compartido (la caja de producción)
 
-1. Conectar la MPT-II por USB y encenderla.
-2. **Panel de control → Dispositivos e impresoras → Agregar impresora** →
-   elegir el puerto que creó el USB.
-3. En el listado de controladores: fabricante **Generic**, modelo
-   **Generic / Text Only**. Este driver manda los bytes sin reinterpretarlos; con
-   un driver "de foto" el ticket sale como basura.
-4. **Propiedades de la impresora → Compartir** → marcar *Compartir esta
-   impresora* y escribir el nombre exacto: `MPT-II`.
-5. **Propiedades → Seguridad**: que el usuario que corre PHP tenga permiso
-   *Imprimir* (agregar `Everyone` si hace falta).
-6. En el sistema: **Sistema → Configuración → Impresora** → Canal
-   *Impresora de Windows (compartida)*, nombre `MPT-II`, ancho **58 mm** →
-   Guardar.
-7. **Sistema → Impresora → Imprimir prueba**. Sale el ticket de prueba con
-   acentos y la línea de 32 caracteres alineada.
+Es el canal recomendado en la caja: Windows ve la MPT-II como impresora normal
+y PHP le tira los bytes ESC/POS por la ruta compartida `\\localhost\MPT-II`,
+igual que hace `WindowsPrintConnector`. No necesita puerto COM ni driver del
+fabricante.
 
-Comprobación desde PowerShell:
+1. Conectar la MPT-II por **USB-C** y encenderla.
+2. **Configuración → Bluetooth y dispositivos → Impresoras y escáneres → Agregar
+   dispositivo**. Si Windows la detecta como *USB Printing Support* y crea una
+   cola, borrar esa cola: viene con driver gráfico y sale basura.
+3. Si no creó una cola útil: **Agregar dispositivo → Lo que busco no está
+   configurado → Agregar una impresora local o de red con configuración
+   manual** → elegir el puerto USB/`VIRTUAL: Printing` que aparezca.
+4. En la lista de controladores: fabricante **Generic**, modelo
+   **Generic / Text Only** (si no aparece: *¿Falto el controlador?* → *Center de
+   actualización de Windows*). Este driver manda
+   los bytes sin reinterpretarlos; con un driver "de foto" el ticket sale como
+   basura.
+5. **Panel de control → Dispositivos e impresoras → MPT-II → Propiedades de
+   impresora → Compartir**: marcar *Compartir esta impresora* y escribir el
+   nombre exacto, **sin espacios**: `MPT-II`. Ese nombre es el que va en el
+   sistema.
+6. **Propiedades → Seguridad**: que el usuario con el que corre PHP tenga
+   permiso *Imprimir* (agregar `Everyone` si hace falta). Si el sistema corre
+   como servicio, usar la cuenta de un usuario real en vez de `Local System`
+   (`services.msc → Iniciar sesión`).
+7. En el sistema: **Sistema → Configuración → Impresora → Canal de impresión** =
+   *Impresora de Windows (compartida)*, nombre `MPT-II`, equipo `localhost`,
+   ancho **58 mm** → Guardar configuración.
+8. **Sistema → Impresora → Ticket de prueba**. Debe salir alineado, con tildes y
+   la ñ legibles, y la fila queda marcada *impresa* en la grilla.
+
+Comprobación desde PowerShell (como el usuario que corre PHP):
 
 ```powershell
-Get-Printer | Format-Table Name, Driver, Shared
-Get-Printer -Name "MPT-II" -ErrorAction SilentlyContinue   # debe aparecer
+Get-Printer | Format-Table Name, Driver, Shared, PrintProcessor
+Get-Printer -Name "MPT-II"                                  # debe aparecer
+Get-PrintConfiguration -PrinterName "MPT-II" | Format-List  # DATAGRAM/DUPLEX off
+
+# escribir bytes crudos sin pasar por la aplicación
+Set-Content -Path .\prueba.bin -Value ([byte[]](0x1b,0x40,0x48,0x4f,0x4C,0x41,0x0D,0x0A,0x0A)) -Encoding Byte
+copy /b prueba.bin \\localhost\MPT-II
 ```
+
+Si `copy` responde *Access is denied* o *El sistema no puede encontrar la ruta*:
+el nombre compartido está mal escrito, falta el permiso del paso 6, o el
+servicio **Server** (`LanmanServer`) está detenido. `net view \\localhost` debe
+listar la cola compartida.
 
 ### 4.3 Windows: canal por puerto serie (Bluetooth)
 
-1. **Configuración → Bluetooth → Agregar dispositivo** → `MPT-II`, PIN `0000`.
-2. Panel de control → **Dispositivos e impresoras → Impresora MPT-II →
-   Propiedades → Puertos**: activar *Enable legacy serial* / revisar en el
-   Administrador de dispositivos el puerto **Standard Serial over Bluetooth link
-   (COMx)**. Anotar ese `COMx`.
-3. En el sistema: Canal *Puerto serie* → `COM5` (el que corresponda), ancho
-   58 mm.
+Segunda opción, útil si no se quiere compartir la impresora o si el spooler
+estorba (tarda más en escupir el papel).
+
+1. **Configuración → Bluetooth y dispositivos → Agregar dispositivo** →
+   `MPT-II`, PIN `0000`.
+2. Crear el puerto saliente: **Panel de control → Dispositivos e impresoras →
+   Impresora MPT-II (o el dispositivo Bluetooth) → Propiedades → Puertos de COM**
+   → *Agregar puerto* → **Saliente (Outgoing)** → dispositivo `MPT-II` →
+   aceptar; Windows asigna el `COMn` libre más bajo. Anotarlo.
+3. Verificar en el **Administrador de dispositivos**: aparece *Standard Serial
+   over Bluetooth link (COM5)* bajo **Puertos (COM y LPT)**.
+4. Prueba cruda desde PowerShell (el sistema escribe exactamente esto, pero con
+   sus bytes ESC/POS):
+
+```powershell
+$p = New-Object IO.Ports.SerialPort 'COM5',9600,None,8,Simple
+$p.Open(); $p.Write("`e@SOLO BLUETOOTH`r`n`r`n`r`n"); $p.Close()
+```
+
+5. En el sistema: **Sistema → Configuración → Impresora** → Canal *Puerto serie*
+   → `COM5` (el que corresponda), ancho **58 mm** → Guardar →
+   **Sistema → Impresora → Ticket de prueba**.
+
+El sistema normaliza `COM5` a `\\.\COM5` para no depender de que el puerto
+exista como archivo del DOS. Si aparece *Puerto no reconocido*, el campo tiene
+algo que no es `COMn` ni una ruta de dispositivo.
+
+El enlace Bluetooth **se cae al reiniciar o al dormir la PC**: el COM vuelve a
+existir solo después de reconectar el dispositivo. Si en la caja se ve
+`No se pudo abrir \\.\COM5`, reconectar la impresora desde Configuración →
+Bluetooth o usar el canal compartido (§4.2), que no depende del enlace.
 
 ### 4.4 Linux (equipo de desarrollo)
 
