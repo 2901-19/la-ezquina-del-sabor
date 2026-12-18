@@ -277,15 +277,28 @@ class ComandaController extends Controller
     {
         $comanda = $this->comandas->cobrar($comanda, $request->input('pagos', []));
 
+        $message = $comanda->estado_comanda === 'cerrada'
+            ? 'Comanda #'.$comanda->numero_correlativo_diario.' cobrada y cerrada.'
+            : 'Pago registrado. La comanda queda pendiente de entrega.';
+
+        // El cobro manda: el ticket se pregunta en la pantalla y si no se pide no
+        // se encola nada. Un ticket que no sale no anula una venta cobrada.
+        $impresion = null;
+
+        if ($request->boolean('imprimir')) {
+            $pago = $comanda->pagos->sortByDesc('id')->first();
+            $impresion = $this->impresiones->imprimirVenta($comanda, $pago);
+            $message .= ' '.$this->impresiones->mensaje($impresion, 'ticket de venta');
+        }
+
         return response()->json([
             'success' => true,
-            'message' => $comanda->estado_comanda === 'cerrada'
-                ? 'Comanda #'.$comanda->numero_correlativo_diario.' cobrada y cerrada.'
-                : 'Pago registrado. La comanda queda pendiente de entrega.',
+            'message' => $message,
             'data' => [
                 'estado' => $comanda->estado_comanda,
                 'total_usd' => (float) $comanda->total_usd,
                 'pagado_usd' => app(PagoService::class)->totalPagado($comanda),
+                'impresion' => $impresion === null ? null : $this->impresiones->resumen($impresion),
             ],
         ]);
     }

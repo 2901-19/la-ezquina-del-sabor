@@ -126,6 +126,12 @@ class TransporteImpresionTest extends TestCase
         Configuracion::guardar('impresora_puerto', '');
 
         $this->assertInstanceOf(TransporteNulo::class, $this->cola->transporte());
+
+        // `ninguna` es una decisión explícita del operador: apaga el canal incluso
+        // si quedó un puerto de una configuración anterior.
+        Configuracion::guardar('impresora_puerto', 'COM4');
+
+        $this->assertInstanceOf(TransporteNulo::class, $this->cola->transporte());
     }
 
     public function test_sin_canal_definido_un_puerto_conocido_sigue_imprimiendo(): void

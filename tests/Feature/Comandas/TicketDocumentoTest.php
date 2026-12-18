@@ -108,7 +108,7 @@ class TicketDocumentoTest extends TestCase
         $texto = $this->get("/comandas/{$this->comanda->id}/ticket/venta?formato=texto")->getContent();
         $html = $this->get("/comandas/{$this->comanda->id}/ticket/venta")->getContent();
 
-        foreach (['TOTAL USD', 'TOTAL Bs', 'Tasa BCV', 'Hamburguesa de pollo', '¡Gracias por su compra!'] as $fragmento) {
+        foreach (['Ticket #001', 'TOTAL Bs', 'Hamburguesa de pollo', '¡Gracias por su compra!'] as $fragmento) {
             $this->assertStringContainsString($fragmento, $texto);
             $this->assertStringContainsString($fragmento, $html);
         }

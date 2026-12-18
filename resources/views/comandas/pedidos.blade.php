@@ -420,6 +420,24 @@ document.getElementById('cobroConfirmar')?.addEventListener('click', async funct
         return;
     }
 
+    // El negocio pide que siempre se pregunte: hay clientes que quieren su
+    // ticket y hay mostradores llenos donde imprimirlo es un estorbo.
+    const eleccion = await window.Swal.fire({
+        icon: 'question',
+        title: '¿Imprimir el ticket de venta?',
+        text: 'Se cobra ' + monto.toFixed(2) + ' USD.',
+        showDenyButton: true,
+        showCancelButton: false,
+        confirmButtonText: 'Imprimir',
+        denyButtonText: 'No imprimir',
+        reverseButtons: true,
+        allowOutsideClick: false,
+    });
+
+    if (eleccion.isDismissed) return;
+
+    const imprimir = eleccion.isConfirmed;
+
     this.disabled = true;
 
     const token = document.querySelector('meta[name="csrf-token"]');
@@ -438,6 +456,7 @@ document.getElementById('cobroConfirmar')?.addEventListener('click', async funct
                 monto_usd: monto,
                 tarjeta_regalo_id: metodo === 'tarjeta' ? cobroTarjetaId : null,
             }],
+            imprimir: imprimir,
         }),
     });
 
@@ -451,7 +470,19 @@ document.getElementById('cobroConfirmar')?.addEventListener('click', async funct
     }
 
     closeModal('modalCobro');
-    showToast(body.message, 'success');
+
+    const impresion = body.data && body.data.impresion;
+
+    if (imprimir && impresion && impresion.estado !== 'impresa') {
+        window.Swal.fire({
+            icon: 'warning',
+            title: 'Venta cobrada, ticket sin imprimir',
+            text: impresion.motivo || 'Quedó en la cola de Sistema → Impresora.',
+        });
+    } else {
+        showToast(body.message, 'success');
+    }
+
     recargarTabla();
 });
 

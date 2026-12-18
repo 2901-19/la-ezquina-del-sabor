@@ -7,6 +7,7 @@ use App\Models\ComandaDetalle;
 use App\Models\Configuracion;
 use App\Models\Impresion;
 use App\Models\Jornada;
+use App\Models\Pago;
 use App\Services\Impresion\ImpresionFallo;
 use App\Services\Impresion\ImpresoraCompartida;
 use App\Services\Impresion\PuertoSerie;
@@ -41,10 +42,14 @@ class ImpresionService
         );
     }
 
-    public function encolarVenta(Comanda $comanda, ?int $usuarioId = null): ?Impresion
+    public function encolarVenta(Comanda $comanda, ?Pago $pago = null, ?int $usuarioId = null): ?Impresion
     {
+        $documento = $pago !== null && ! $this->tickets->ventaSaldada($comanda)
+            ? $this->tickets->documentoAbono($comanda, $pago)
+            : $this->tickets->documentoVenta($comanda);
+
         return $this->encolarDocumento(
-            $this->tickets->documentoVenta($comanda),
+            $documento,
             'venta',
             $comanda,
             'caja',
@@ -62,9 +67,9 @@ class ImpresionService
         return $impresion === null ? null : $this->enviarAhora($impresion);
     }
 
-    public function imprimirVenta(Comanda $comanda, ?int $usuarioId = null): ?Impresion
+    public function imprimirVenta(Comanda $comanda, ?Pago $pago = null, ?int $usuarioId = null): ?Impresion
     {
-        $impresion = $this->encolarVenta($comanda, $usuarioId);
+        $impresion = $this->encolarVenta($comanda, $pago, $usuarioId);
 
         return $impresion === null ? null : $this->enviarAhora($impresion);
     }
@@ -85,6 +90,23 @@ class ImpresionService
         };
 
         return ['estado' => $impresion->estado, 'numero' => (int) $impresion->id, 'motivo' => $motivo];
+    }
+
+    /**
+     * Frase de aviso para la pantalla: la caja tiene que saber si el papel salió,
+     * porque si no salió alguien tiene que ir a decírselo a cocina.
+     */
+    public function mensaje(?Impresion $impresion, string $etiqueta = 'ticket'): string
+    {
+        if ($impresion === null) {
+            return "AVISO: no se pudo encolar el {$etiqueta}.";
+        }
+
+        return match ($impresion->estado) {
+            'impresa' => "El {$etiqueta} salió por la impresora.",
+            'pendiente' => "AVISO: el {$etiqueta} quedó pendiente (no hay canal de impresión).",
+            default => "AVISO: no se pudo imprimir el {$etiqueta} ({$impresion->ultimo_error}).",
+        };
     }
 
     /**
@@ -290,7 +312,10 @@ class ImpresionService
      */
     public function transporte(): TransporteImpresion
     {
-        $tipo = (string) Configuracion::obtener('impresora_tipo', 'ninguna');
+        // `auto` es el estado de una instalación anterior a este módulo: no eligió
+        // canal pero dejó un puerto definido. Elegir `ninguna` sí apaga la
+        // impresora aunque el puerto siga en la tabla.
+        $tipo = (string) Configuracion::obtener('impresora_tipo', 'auto');
 
         return match ($tipo) {
             'compartida' => new ImpresoraCompartida(
@@ -303,9 +328,10 @@ class ImpresionService
             ),
             'serie' => new PuertoSerie((string) Configuracion::obtener('impresora_puerto', '')),
             // Instalaciones que solo definieron el puerto: siguen imprimiendo.
-            'ninguna' => trim((string) Configuracion::obtener('impresora_puerto', '')) !== ''
+            'auto' => trim((string) Configuracion::obtener('impresora_puerto', '')) !== ''
                 ? new PuertoSerie((string) Configuracion::obtener('impresora_puerto', ''))
                 : new TransporteNulo,
+            'ninguna' => new TransporteNulo,
             default => new TransporteNulo,
         };
     }

@@ -21,6 +21,7 @@ class CobrarComandaRequest extends FormRequest
             'pagos.*.metodo_pago' => 'required|in:efectivo,punto,transferencia,tarjeta,credito',
             'pagos.*.monto_usd' => 'required|numeric|min:0.01',
             'pagos.*.tarjeta_regalo_id' => 'nullable|integer|exists:tarjetas_regalo,id',
+            'imprimir' => 'nullable|boolean',
         ];
     }
 

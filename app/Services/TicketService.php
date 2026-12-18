@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Comanda;
 use App\Models\ComandaDetalle;
 use App\Models\Configuracion;
+use App\Models\Pago;
 use App\Services\Impresion\LayoutDocumento;
 use App\Services\Impresion\RendererEscpos;
 use Illuminate\Database\Eloquent\Collection;
@@ -195,16 +196,20 @@ class TicketService
     /**
      * Ticket de venta: total y pagos registrados de la comanda.
      */
+    /**
+     * Ticket de venta (plan §6.4) en bolívares. La tasa y el dolar son información
+     * interna del negocio: el cliente paga en Bs y eso es lo único que debe leer.
+     */
     public function documentoVenta(Comanda $comanda): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'comandaDetalles.producto', 'pagos']);
         $negocio = $this->datosNegocio();
+        $totales = $this->totalesEnBolivares($comanda);
 
         $documento = (new DocumentoTicket)
             ->ancho($this->ancho())
             ->titulo($negocio['nombre'])
             ->meta('Dirección', $negocio['direccion'])
-            ->meta('Teléfono', $negocio['telefono'])
             ->separador(true)
             ->numero('Ticket', '#'.$this->numero($comanda))
             ->meta('Fecha', $this->fecha($comanda))
@@ -212,35 +217,125 @@ class TicketService
             ->separador();
 
         foreach ($comanda->comandaDetalles as $detalle) {
-            $subtotal = round((float) $detalle->precio_unitario_usd * (int) $detalle->cantidad, 2);
-
             // El recibo no muestra el tipo de consumo: es una lista de cobro,
             // no un instructivo de cocina.
             $documento->item(
                 $this->nombreProducto($detalle),
                 cantidad: (int) $detalle->cantidad,
-                monto: '$ '.number_format($subtotal, 2),
+                monto: $this->bs($totales['lineas'][$detalle->id] ?? 0),
             );
         }
 
         $documento
             ->separador()
-            ->total('TOTAL USD', '$ '.number_format((float) $comanda->total_usd, 2), true)
-            ->total('TOTAL Bs', number_format((float) $comanda->total_ve, 2, ',', '.'), true)
-            ->total('Tasa BCV', number_format((float) $comanda->tasa_bcv_aplicada, 2, ',', '.'));
+            ->total('TOTAL Bs', $this->bs($totales['total']), true);
 
-        if ($comanda->pagos->isNotEmpty()) {
-            $documento->separador();
+        if ($totales['pagos'] > 1) {
+            $documento
+                ->total('ABONOS Bs', $this->bs($totales['abonos']))
+                ->total('PAGADO AHORA Bs', $this->bs($totales['pagado_ahora']));
+        }
 
-            foreach ($comanda->pagos as $pago) {
-                $documento->total(
-                    strtoupper((string) $pago->metodo_pago),
-                    '$ '.number_format((float) $pago->monto_usd, 2),
-                );
+        if ($totales['saldo'] > 0) {
+            $documento->total('SALDO PENDIENTE Bs', $this->bs($totales['saldo']));
+        }
+
+        return $documento
+            ->separador(true)
+            ->subtitulo('¡Gracias por su compra!')
+            ->corte();
+    }
+
+    /**
+     * Recibo de abono (plan §6.5): un cobro que no salda la comanda. No lista
+     * productos porque el total de la lista no corresponde a lo pagado ahora, y
+     * repetir el menú en cada abono confunde más de lo que informa.
+     */
+    public function documentoAbono(Comanda $comanda, Pago $pago): DocumentoTicket
+    {
+        $comanda->loadMissing(['cliente', 'pagos']);
+        $negocio = $this->datosNegocio();
+        $totales = $this->totalesEnBolivares($comanda);
+
+        return (new DocumentoTicket)
+            ->ancho($this->ancho())
+            ->titulo($negocio['nombre'])
+            ->separador(true)
+            ->meta('Fecha', ($pago->created_at ?? now())->format('d/m/Y H:i'))
+            ->meta('Cliente', $this->cliente($comanda))
+            ->meta('Comanda', '#'.$this->numero($comanda))
+            ->separador()
+            ->total('ABONO Bs', $this->bs((float) $pago->monto_ve), true)
+            ->total('SALDO PENDIENTE Bs', $this->bs($totales['saldo']))
+            ->separador(true)
+            ->subtitulo('¡Gracias por su compra!')
+            ->corte();
+    }
+
+    /**
+     * Conversión a Bs del documento: cada línea redondeada y el total como la
+     * suma de las líneas, para que el ticket cuadre con lo que el cliente ve (§6.4).
+     *
+     * @return array{lineas: array<int, float>, total: float, pagado: float, saldo: float, abonos: float, pagado_ahora: float, pagos: int}
+     */
+    public function totalesEnBolivares(Comanda $comanda): array
+    {
+        $comanda->loadMissing(['comandaDetalles', 'pagos']);
+        $tasa = (float) $comanda->tasa_bcv_aplicada;
+
+        $lineas = [];
+        $total = 0.0;
+        $mayor = null;
+
+        foreach ($comanda->comandaDetalles as $detalle) {
+            $monto = round((float) $detalle->precio_unitario_usd * max(1, (int) $detalle->cantidad) * $tasa, 2);
+            $lineas[(int) $detalle->id] = $monto;
+            $total = round($total + $monto, 2);
+
+            if ($mayor === null || $monto > $lineas[$mayor]) {
+                $mayor = (int) $detalle->id;
             }
         }
 
-        return $documento->separador(true)->subtitulo('¡Gracias por su compra!');
+        // Lo que se cobra es `total_ve`; el redondeo línea por línea puede dar un
+        // centavo de más o de menos. Se achica contra la línea más grande para que
+        // el ticket cuadre consigo mismo (§6.4) y con el monto registrado.
+        $cobrado = round((float) $comanda->total_usd * $tasa, 2);
+
+        if ($mayor !== null && abs($cobrado - $total) <= 0.05) {
+            $lineas[$mayor] = round($lineas[$mayor] + ($cobrado - $total), 2);
+        }
+
+        $total = $cobrado;
+
+        $pagos = $comanda->pagos->sortBy('id')->values();
+        $pagado = round((float) $pagos->sum('monto_ve'), 2);
+        $ultimo = round((float) ($pagos->last()->monto_ve ?? 0), 2);
+        $saldoUsd = round((float) $comanda->total_usd - (float) $pagos->sum('monto_usd'), 2);
+
+        return [
+            'lineas' => $lineas,
+            'total' => $total,
+            'pagado' => $pagado,
+            // Sin deuda en dólares no hay deuda: un centavo de redondeo no le
+            // obliga a nadie a volver al mostrador.
+            'saldo' => $saldoUsd <= 0.005 ? 0.0 : round(max(0, $total - $pagado), 2),
+            'abonos' => round(max(0, $pagado - $ultimo), 2),
+            'pagado_ahora' => $ultimo,
+            'pagos' => $pagos->count(),
+        ];
+    }
+
+    /** La comanda está cobrada: no queda saldo en bolívares. */
+    public function ventaSaldada(Comanda $comanda): bool
+    {
+        return $this->totalesEnBolivares($comanda)['saldo'] <= 0.005;
+    }
+
+    /** Importe en Bs con separadores venezolanos: 1.234,56 */
+    public function bs(float|int|string $monto): string
+    {
+        return number_format((float) $monto, 2, ',', '.');
     }
 
     /**

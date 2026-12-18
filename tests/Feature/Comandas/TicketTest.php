@@ -153,7 +153,7 @@ class TicketTest extends TestCase
         }
     }
 
-    public function test_ticket_de_venta_muestra_totales_tasa_y_pago(): void
+    public function test_el_ticket_de_venta_no_imprime_dolares_ni_tasa(): void
     {
         Pago::create([
             'comanda_id' => $this->comanda->id,
@@ -162,24 +162,35 @@ class TicketTest extends TestCase
             'monto_ve' => $this->comanda->total_ve,
         ]);
 
-        $this->actingAs($this->user)
-            ->get("/comandas/{$this->comanda->id}/ticket/venta")
-            ->assertStatus(200)
+        $respuesta = $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket/venta");
+
+        $respuesta->assertStatus(200)
             ->assertSee('La Esquina del Sabor')
             ->assertSee('Av. Principal, Yaracuy')
-            ->assertSee('TOTAL USD')
-            ->assertSee('TOTAL Bs')
-            ->assertSee('Tasa BCV')
-            ->assertSee('EFECTIVO');
+            ->assertSee('TOTAL Bs');
+
+        $html = $respuesta->getContent();
+
+        // El cliente paga en bolívares: el dolar y la tasa son números de
+        // contaduría, no de mostrador.
+        foreach (['USD', 'Tasa', '$'] as $prohibido) {
+            $this->assertStringNotContainsString($prohibido, $html);
+        }
     }
 
     public function test_ticket_de_venta_en_texto_plano(): void
     {
-        $this->actingAs($this->user)
-            ->get("/comandas/{$this->comanda->id}/ticket/venta?formato=texto")
-            ->assertStatus(200)
-            ->assertSee('TOTAL USD')
-            ->assertSee('TOTAL Bs');
+        $respuesta = $this->actingAs($this->user)
+            ->get("/comandas/{$this->comanda->id}/ticket/venta?formato=texto");
+
+        $respuesta->assertStatus(200)->assertSee('TOTAL Bs');
+
+        $texto = $respuesta->getContent();
+
+        $this->assertStringNotContainsString('USD', $texto);
+        $this->assertStringNotContainsString('Tasa', $texto);
+        $this->assertStringNotContainsString('$', $texto);
     }
 
     public function test_imprimir_requiere_permiso(): void
