@@ -215,15 +215,25 @@ Alpine.data('posApp', (config) => ({
             const numero = String(body.data.numero).padStart(3, '0');
 
             const ticketUrl = config.ticketUrl.replace('__ID__', body.data.id);
-
             const cobrarUrl = config.cobrarUrl.replace('__ID__', body.data.id);
             const self = this;
 
+            // La comanda se imprime sola en el servidor: si el papel no salió,
+            // hay que gritarlo aquí, porque cocina se queda sin instructivo.
+            const impresion = (body.data && body.data.impresion) || {};
+            const avisos = {
+                impresa: '<span class="text-success">Impresa en cocina</span>',
+                pendiente: '<span class="text-warning">Sin canal de impresión: quedó pendiente en Sistema → Impresora</span>',
+                error: '<span class="text-danger">NO IMPRIMIÓ: ' + (impresion.motivo || 'la impresora no respondió') + '</span>',
+            };
+            const aviso = avisos[impresion.estado] || avisos.error;
+
             window.Swal.fire({
-                icon: 'success',
+                icon: impresion.estado === 'impresa' ? 'success' : 'warning',
                 title: 'Comanda #' + numero,
                 html: 'Total: <strong>' + this.formatoUsd(body.data.total_usd) + '</strong><br>' + this.formatoBs(body.data.total_ve) +
-                    '<br><a class="btn btn-sm btn-outline-secondary mt-2" target="_blank" rel="noopener" href="' + ticketUrl + '">Imprimir comanda</a>',
+                    '<br>' + aviso +
+                    '<br><a class="btn btn-sm btn-outline-secondary mt-2" target="_blank" rel="noopener" href="' + ticketUrl + '">Ver comanda</a>',
                 showDenyButton: true,
                 showCancelButton: true,
                 confirmButtonText: 'Cobrar ahora',

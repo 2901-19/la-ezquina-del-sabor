@@ -11,13 +11,17 @@ use App\Models\ComandaDetalle;
 use App\Models\Jornada;
 use App\Models\Producto;
 use App\Services\ComandaService;
+use App\Services\ImpresionService;
 use App\Services\PagoService;
 use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
 
 class ComandaController extends Controller
 {
-    public function __construct(private ComandaService $comandas) {}
+    public function __construct(
+        private ComandaService $comandas,
+        private ImpresionService $impresiones,
+    ) {}
 
     /**
      * POS de toma de pedido.
@@ -164,14 +168,25 @@ class ComandaController extends Controller
             $request->input('lineas', [])
         );
 
+        // Fuera de la transacción: la comanda ya es un hecho. Si la impresora
+        // está apagada se avisa y queda en la cola, pero el pedido no se pierde.
+        $impresion = $this->impresiones->imprimirCocina($comanda);
+        $resumen = $this->impresiones->resumen($impresion);
+
         return response()->json([
             'success' => true,
-            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' creada exitosamente.',
+            'message' => 'Comanda #'.$comanda->numero_correlativo_diario.' creada exitosamente.'
+                .match ($resumen['estado']) {
+                    'impresa' => ' Enviada a la impresora.',
+                    'pendiente' => ' Pendiente: no hay canal de impresión configurado.',
+                    default => ' AVISO: no se pudo imprimir ('.$resumen['motivo'].').',
+                },
             'data' => [
                 'id' => $comanda->id,
                 'numero' => (int) $comanda->numero_correlativo_diario,
                 'total_usd' => (float) $comanda->total_usd,
                 'total_ve' => (float) $comanda->total_ve,
+                'impresion' => $resumen,
             ],
         ]);
     }

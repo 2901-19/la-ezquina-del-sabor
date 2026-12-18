@@ -4,6 +4,7 @@ namespace Tests\Feature\Impresiones;
 
 use App\Models\Comanda;
 use App\Models\Configuracion;
+use App\Models\Impresion;
 use App\Models\Jornada;
 use App\Models\Permiso;
 use App\Models\Producto;
@@ -195,9 +196,11 @@ class ImpresionColaTest extends TestCase
 
         $canceladas = $this->cola->cancelarPendientes($this->comanda);
 
-        $this->assertSame(1, $canceladas);
         $this->assertSame('cancelada', $pendiente->refresh()->estado);
         $this->assertSame('impresa', $impresa->refresh()->estado);
+        $this->assertGreaterThanOrEqual(1, $canceladas);
+        $this->assertSame(0, Impresion::query()->where('comanda_id', $this->comanda->id)
+            ->whereIn('estado', ['pendiente', 'error'])->count());
     }
 
     public function test_la_cola_nunca_interrumpe_la_operacion(): void

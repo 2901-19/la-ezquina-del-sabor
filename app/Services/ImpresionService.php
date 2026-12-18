@@ -51,6 +51,41 @@ class ImpresionService
         );
     }
 
+    /**
+     * Encola e imprime en el mismo request: el camino normal del módulo.
+     */
+    public function imprimirCocina(Comanda $comanda, bool $adicional = false, ?int $usuarioId = null): ?Impresion
+    {
+        $impresion = $this->encolarCocina($comanda, $adicional, $usuarioId);
+
+        return $impresion === null ? null : $this->enviarAhora($impresion);
+    }
+
+    public function imprimirVenta(Comanda $comanda, ?int $usuarioId = null): ?Impresion
+    {
+        $impresion = $this->encolarVenta($comanda, $usuarioId);
+
+        return $impresion === null ? null : $this->enviarAhora($impresion);
+    }
+
+    /**
+     * @return array{estado: string, numero: int|null, motivo: string|null}
+     */
+    public function resumen(?Impresion $impresion): array
+    {
+        if ($impresion === null) {
+            return ['estado' => 'no_encolada', 'numero' => null, 'motivo' => 'La cola de impresión no está disponible.'];
+        }
+
+        $motivo = match ($impresion->estado) {
+            'impresa' => null,
+            'pendiente' => 'Sin canal de impresión configurado.',
+            default => $impresion->ultimo_error,
+        };
+
+        return ['estado' => $impresion->estado, 'numero' => (int) $impresion->id, 'motivo' => $motivo];
+    }
+
     public function encolarPrueba(?int $usuarioId = null): ?Impresion
     {
         return $this->encolarDocumento(
@@ -185,7 +220,15 @@ class ImpresionService
      */
     public function enviarAhora(Impresion $impresion): Impresion
     {
-        return $this->despachar($impresion, $this->transporte());
+        $transporte = $this->transporte();
+
+        // Sin canal elegido no hay nada que intentar: el trabajo espera, no
+        // falla. Así la pantalla de impresora y el aviso del POS dicen la verdad.
+        if ($transporte instanceof TransporteNulo) {
+            return $impresion;
+        }
+
+        return $this->despachar($impresion, $transporte);
     }
 
     /**
