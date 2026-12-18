@@ -162,15 +162,77 @@ Get-Printer -Name "MPT-II" -ErrorAction SilentlyContinue   # debe aparecer
 
 ### 4.4 Linux (equipo de desarrollo)
 
+Pasos en orden, con la impresora **encendida** y cerca del equipo:
+
 ```bash
-bluetoothctl              # power on; scan on; pair <MAC>; trust <MAC>; exit
-sudo rfcomm bind 0 <MAC>  # crea /dev/rfcomm0
-sudo usermod -aG dialout $USER
+# 1. Emparejar una sola vez
+bluetoothctl
+  power on
+  scan on                 # aparece  DC:0D:51:80:ED:B1 MPT-II
+  pair   DC:0D:51:80:ED:B1     # PIN 0000
+  trust  DC:0D:51:80:ED:B1
+  exit
+
+# 2. Averiguar el canal SPP (suele ser 1)
+sdptool browse DC:0D:51:80:ED:B1 | grep -iA3 'Serial Port'
+
+# 3. Crear el puerto serie
+sudo rfcomm bind 0 DC:0D:51:80:ED:B1 1
+rfcomm                        # debe decir: rfcomm0: DC:0D:51:80:ED:B1 channel 1 clean
+ls -l /dev/rfcomm0            # crw-rw---- root uucp (Arch) o root dialout (Debian)
+
+# 4. DAR PERMISO AL USUARIO QUE CORRE PHP  <- el error más común
+sudo usermod -aG uucp $USER      # en Debian/Ubuntu: sudo usermod -aG dialout $USER
+getent group uucp                # debe salir $USER al final de la lista
 ```
 
-Canal *Puerto serie* → `/dev/rfcomm0`. Para el canal compartido en Linux se
-necesita la ruta `smb://equipo/impresora` (usa `smbclient`); si no, usar serie o
-red.
+**El grupo solo se aplica al iniciar sesión de nuevo**: cerrar la sesión (o
+reiniciar) y volver. Si se prueba en la misma terminal vieja, `id` no muestra el
+grupo y el sistema sigue dando *Permission denied*.
+
+Verificación cruda, sin pasar por la aplicación (imprime una línea y avanza
+papel):
+
+```bash
+printf '\x1b@PRUEBA DESDE LA SHELL\r\n\n\n' > /dev/rfcomm0
+```
+
+Si eso imprime, el enlace está bien y en el sistema basta con elegir canal
+*Puerto serie* → `/dev/rfcomm0`. Si `fopen` falla, **Sistema → Impresora** ahora
+dice el motivo y la salida (`Permission denied`, `No such device or address`,
+`Device or resource busy`), en vez de «sin más detalles».
+
+| Mensaje | Qué hacer |
+| --- | --- |
+| `Permission denied` | Falta el grupo del paso 4, o la sesión no se reinició |
+| `No such device or address` | El Bluetooth está caído o la impresora apagada: repetir el paso 3 con la impresora encendida |
+| `Device or resource busy` | Otro proceso tiene el puerto (`cat`, `minicom`, una petición colgada) |
+| No imprime pero no hay error | Papel al revés, o `rfcomm bind` apunta a otra MAC |
+
+El enlace `rfcomm bind` **no sobrevive al reinicio**. Para no rehacerlo a mano:
+
+```bash
+sudo tee /etc/systemd/system/mpt2-rfcomm.service > /dev/null <<'EOF'
+[Unit]
+Description=Puerto serie Bluetooth para la MPT-II
+After=bluetooth.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/rfcomm bind 0 DC:0D:51:80:ED:B1 1
+ExecStop=/usr/bin/rfcomm release 0
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl enable mpt2-rfcomm.service
+```
+
+Para el canal compartido en Linux se necesita la ruta `smb://equipo/impresora`
+(usando `smbclient`); si no, usar serie o red. **En la PC de caja con Windows no
+existe `/dev/rfcomm0`**: ahí se usa el canal compartido (§4.2) o el `COMn` que
+crea el Bluetooth (§4.3).
 
 ### 4.5 Qué pasa cuando falla
 

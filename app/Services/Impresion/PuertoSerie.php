@@ -60,12 +60,12 @@ final class PuertoSerie implements TransporteImpresion
             ini_set('comm.rts', 'ignore');
         }
 
-        $manejador = @fopen($ruta, 'wb');
+        // `ImpresionFallo::operar()` captura el diagnóstico real: con `@` PHP se lo
+        // lleva y la cola guardaba un «sin más detalles» inútil en el mostrador.
+        [$manejador, $motivo] = ImpresionFallo::operar(fn () => fopen($ruta, 'wb'));
 
         if ($manejador === false) {
-            $error = error_get_last()['message'] ?? 'sin más detalles';
-
-            throw new ImpresionFallo("No se pudo abrir {$ruta}: {$error}");
+            throw ImpresionFallo::alAbrir($ruta, $motivo);
         }
 
         stream_set_write_buffer($manejador, 0);

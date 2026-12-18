@@ -87,10 +87,10 @@ final class ImpresoraCompartida implements TransporteImpresion
         $archivo = $this->temporal($bytes);
 
         try {
-            if (! @copy($archivo, $recurso)) {
-                $error = error_get_last()['message'] ?? 'sin más detalles';
+            [$enviado, $motivo] = ImpresionFallo::operar(fn () => copy($archivo, $recurso));
 
-                throw new ImpresionFallo("No se pudo enviar a {$recurso}: {$error}");
+            if (! $enviado) {
+                throw ImpresionFallo::alAbrir($recurso, $motivo, 'enviar a');
             }
         } finally {
             @unlink($archivo);
