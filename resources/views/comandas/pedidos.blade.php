@@ -170,6 +170,7 @@
 const ENTREGA_ESTADO_URL = (id) => '{{ url('/comandas') }}/' + id + '/estado';
 const ENTREGA_LINEA_URL = (comandaId, lineaId) => '{{ url('/comandas') }}/' + comandaId + '/lineas/' + lineaId + '/entregar';
 const ENTREGA_SHOW_URL = (id) => '{{ url('/comandas') }}/' + id + '/show';
+const REIMPRIMIR_URL = (id) => '{{ url('/comandas') }}/' + id + '/reimprimir';
 
 const ENTREGA_ETIQUETAS = { comer_aqui: 'Comer aquí', llevar: 'Llevar', delivery: 'Delivery' };
 const ENTREGA_SIGUIENTE = { montar: 'entrega', entrega: 'cobrar' };
@@ -229,6 +230,24 @@ function postEntrega(url) {
 }
 
 document.addEventListener('click', async function (evento) {
+    const reimprimir = evento.target.closest('[data-act="reimprimir-comanda"]');
+    if (reimprimir) {
+        reimprimir.disabled = true;
+        const r = await postEntrega(REIMPRIMIR_URL(reimprimir.dataset.id));
+        const impresion = r.body.data && r.body.data.impresion;
+
+        if (!r.ok || !r.body.success) {
+            showToast(r.body.message || 'No se pudo reimprimir', 'error');
+        } else if (impresion && impresion.estado !== 'impresa') {
+            showToast('Reimpresión ' + impresion.estado + (impresion.motivo ? ': ' + impresion.motivo : ''), 'warning');
+        } else {
+            showToast(r.body.message || 'Reimpresión enviada', 'success');
+        }
+
+        reimprimir.disabled = false;
+        return;
+    }
+
     const verEntrega = evento.target.closest('[data-act="entregar-comanda"]');
     if (verEntrega) {
         cargarEntrega(verEntrega.dataset.id);

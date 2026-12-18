@@ -141,11 +141,24 @@ final class DocumentoTicket
     }
 
     /**
-     * Sello al inicio del documento (p. ej. `DUPLICADO 21:55`).
+     * Sello de reimpresión (`DUPLICADO 21:55`), justo debajo del encabezado
+     * destacado: el número sigue siendo lo primero que se lee y el sello lo
+     * distingue de un pedido nuevo (plan §6.3).
      */
     public function sello(string $texto): self
     {
-        array_unshift($this->lineas, ['tipo' => 'sello', 'texto' => mb_strtoupper($texto)]);
+        $linea = ['tipo' => 'sello', 'texto' => mb_strtoupper($texto)];
+        $encabezado = 0;
+
+        foreach ($this->lineas as $i => $existente) {
+            if (in_array($existente['tipo'] ?? '', ['titulo', 'destacado', 'subtitulo', 'separador'], true)) {
+                $encabezado = $i + 1;
+            } else {
+                break;
+            }
+        }
+
+        array_splice($this->lineas, $encabezado, 0, [$linea]);
 
         return $this;
     }

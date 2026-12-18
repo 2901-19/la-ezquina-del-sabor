@@ -141,7 +141,21 @@ class ImpresionColaTest extends TestCase
         $this->assertNotNull($duplicado);
         $this->assertTrue($duplicado->duplicado);
         $this->assertSame('pendiente', $duplicado->estado);
-        $this->assertSame($original->documento['lineas'], array_slice($duplicado->documento['lineas'], 1));
+        $lineas = $duplicado->documento['lineas'];
+        $sello = 0;
+
+        foreach ($lineas as $i => $linea) {
+            if (($linea['tipo'] ?? '') === 'sello') {
+                $sello = $i;
+            }
+        }
+
+        // El sello va tras el encabezado: el número sigue siendo lo primero que
+        // lee cocina, y sin el sello el documento es idéntico al original.
+        $this->assertSame(2, $sello);
+        $this->assertSame('destacado', $lineas[0]['tipo']);
+        $this->assertMatchesRegularExpression('/^DUPLICADO \d{2}:\d{2}$/', $lineas[$sello]['texto']);
+        $this->assertSame($original->documento['lineas'], array_merge(array_slice($lineas, 0, $sello), array_slice($lineas, $sello + 1)));
 
         $texto = $this->cola->texto($duplicado);
         $this->assertStringContainsString('DUPLICADO', $texto);

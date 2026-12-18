@@ -41,6 +41,7 @@
 <script>
 const COCINA_DATA_URL = '{{ route('cocina.data') }}';
 const ESTADO_URL = (id) => '{{ url('/comandas') }}/' + id + '/estado';
+const REIMPRIMIR_URL = (id) => '{{ url('/comandas') }}/' + id + '/reimprimir';
 const ENTREGAR_URL = (comandaId, lineaId) => '{{ url('/comandas') }}/' + comandaId + '/lineas/' + lineaId + '/entregar';
 
 const ETIQUETA_ENTREGA = {
@@ -102,7 +103,8 @@ function tarjeta(comanda) {
     }
 
     const telefono = comanda.telefono ? '<div class="kanban-tel"><i class="bi bi-telephone"></i> ' + escapar(comanda.telefono) + '</div>' : '';
-    const imprimir = '<a class="kanban-mini" href="{{ url('/comandas') }}/' + comanda.id + '/ticket" target="_blank" rel="noopener" title="Ver comanda"><i class="bi bi-printer"></i></a>';
+    const imprimir = '<a class="kanban-mini" href="{{ url('/comandas') }}/' + comanda.id + '/ticket" target="_blank" rel="noopener" title="Ver comanda"><i class="bi bi-printer"></i></a>'
+        + '<button type="button" class="kanban-mini" data-reimprimir="' + comanda.id + '" title="Reimprimir (DUPLICADO)"><i class="bi bi-printer-fill"></i></button>';
     const notas = comanda.notas ? '<div class="kanban-notas">' + escapar(comanda.notas) + '</div>' : '';
 
     return '<article class="kanban-card">' +
@@ -169,6 +171,23 @@ function cargar() {
 }
 
 document.addEventListener('click', async (evento) => {
+    const botonReimpresion = evento.target.closest('[data-reimprimir]');
+
+    if (botonReimpresion) {
+        botonReimpresion.disabled = true;
+        const re = await enviar(REIMPRIMIR_URL(botonReimpresion.dataset.reimprimir), 'POST');
+        const impresion = re.body.data && re.body.data.impresion;
+
+        if (!re.ok || !re.body.success) {
+            Swal.fire({ icon: 'error', title: 'No se pudo reimprimir', text: re.body.message || '' });
+        } else if (impresion && impresion.estado !== 'impresa') {
+            Swal.fire({ icon: 'warning', title: 'Reimpresión ' + impresion.estado, text: impresion.motivo || '' });
+        }
+
+        botonReimpresion.disabled = false;
+        return;
+    }
+
     const botonLinea = evento.target.closest('[data-entregar]');
 
     if (botonLinea) {

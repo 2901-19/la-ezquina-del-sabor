@@ -30,7 +30,7 @@ function renderActivo(valor) {
 window.renderActivo = renderActivo;
 
 function showToast(msg, tipo) {
-    var map = {success:'success', error:'error', info:'info'};
+    var map = {success:'success', error:'error', info:'info', warning:'warning'};
     Swal.fire({toast:true, position:'top-end', icon:map[tipo], title:msg, showConfirmButton:false, timer:3000});
 }
 window.showToast = showToast;

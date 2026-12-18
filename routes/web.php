@@ -19,6 +19,7 @@ use App\Http\Controllers\Jornada\CierreController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\Sistema\AuditoriaController;
 use App\Http\Controllers\Sistema\BackupController;
+use App\Http\Controllers\Sistema\ImpresoraController;
 use App\Http\Controllers\Sistema\PapeleraController;
 use App\Http\Controllers\Sistema\PermisoController;
 use App\Http\Controllers\Sistema\UsuarioController;
@@ -162,6 +163,11 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permiso:imprimir_comanda')->group(function () {
         Route::get('/comandas/{comanda}/ticket', [TicketController::class, 'cocina'])->name('tickets.comanda');
         Route::get('/comandas/{comanda}/ticket/venta', [TicketController::class, 'venta'])->name('tickets.venta');
+        Route::get('/impresiones/{impresion}', [ImpresoraController::class, 'ver'])->name('impresiones.ver');
+
+        // Reimpresión: encola una copia DUPLICADO del documento original.
+        Route::post('/comandas/{comanda}/reimprimir', [ImpresoraController::class, 'reimprimirCocina'])->name('impresiones.reimprimir-cocina');
+        Route::post('/comandas/{comanda}/reimprimir-venta', [ImpresoraController::class, 'reimprimirVenta'])->name('impresiones.reimprimir-venta');
     });
 
     Route::middleware('permiso:cobrar')->group(function () {
@@ -247,5 +253,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/sistema/configuracion', [ConfiguracionController::class, 'update'])->name('sistema.configuracion.update');
         Route::get('/sistema/configuracion/ticket-prueba', [TicketController::class, 'prueba'])->name('sistema.configuracion.ticket-prueba');
         Route::get('/sistema/backup', [BackupController::class, 'descargar'])->name('sistema.backup');
+
+        // Cola de impresión
+        Route::post('/impresiones/{impresion}/reintentar', [ImpresoraController::class, 'reintentar'])->name('impresiones.reintentar');
+        Route::post('/impresiones/{impresion}/cancelar', [ImpresoraController::class, 'cancelar'])->name('impresiones.cancelar');
+        Route::post('/impresiones/pendientes/imprimir', [ImpresoraController::class, 'imprimirTodas'])->name('impresiones.imprimir-todas');
     });
 });

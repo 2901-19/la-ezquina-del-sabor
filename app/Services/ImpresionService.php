@@ -139,6 +139,7 @@ class ImpresionService
         $trabajos = Impresion::query()
             ->where('comanda_id', $comanda->id)
             ->whereIn('tipo', ['comanda', 'adicional'])
+            ->where('duplicado', false)
             ->whereNotIn('estado', $canceladas)
             ->orderBy('id')
             ->get();
@@ -223,7 +224,8 @@ class ImpresionService
     }
 
     /**
-     * Reimpresión: mismo snapshot, con sello DUPLICADO.
+     * Reimpresión: copia del snapshot original con el sello DUPLICADO arriba. La
+     * fila de origen no se toca: es la prueba de lo que salió la primera vez.
      */
     public function reimprimir(Impresion $origen): ?Impresion
     {
