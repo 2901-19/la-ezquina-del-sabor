@@ -9,6 +9,7 @@ use App\Models\Permiso;
 use App\Models\Producto;
 use App\Models\Role;
 use App\Models\Usuario;
+use App\Services\ComboService;
 use App\Services\DocumentoTicket;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,6 +83,64 @@ class TicketDocumentoTest extends TestCase
         ])->assertStatus(200);
 
         $this->comanda = Comanda::firstOrFail();
+    }
+
+    public function test_un_combo_sale_como_una_sola_linea_con_su_nombre(): void
+    {
+        $nino = Producto::create([
+            'nombre' => 'Hamburguesa infantil',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 3.00,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $papas = Producto::create([
+            'nombre' => 'Papas chicas',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 1.50,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+        $jugo = Producto::create([
+            'nombre' => 'Jugo de parchita',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 1.00,
+            'es_combo' => false,
+            'activo' => true,
+        ]);
+
+        $combo = Producto::create([
+            'nombre' => 'Combo Chamo',
+            'tipo_precio' => 'definido',
+            'precio_usd' => 5.00,
+            'es_combo' => true,
+            'activo' => true,
+        ]);
+
+        app(ComboService::class)->sincronizar($combo, [
+            ['producto_id' => $nino->id, 'cantidad' => 1],
+            ['producto_id' => $papas->id, 'cantidad' => 1],
+            ['producto_id' => $jugo->id, 'cantidad' => 1],
+        ], 'porcentaje', 10);
+
+        $respuesta = $this->postJson('/comandas', [
+            'nombre_cliente_temporal' => 'Combo',
+            'lineas' => [
+                ['producto_id' => $combo->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
+            ],
+        ])->assertStatus(200)->json();
+
+        $texto = $this->tickets->textoDocumento(
+            $this->tickets->documentoCocina(Comanda::findOrFail($respuesta['data']['id']))
+        );
+
+        $this->assertStringContainsString('2x Combo Chamo', $texto);
+
+        // Cocina prepara el combo, no tres platos sueltos: los componentes no
+        // aparecen en el papel.
+        foreach (['Hamburguesa infantil', 'Papas chicas', 'Jugo de parchita'] as $componente) {
+            $this->assertStringNotContainsString($componente, $texto);
+        }
     }
 
     public function test_el_html_y_el_texto_contienen_lo_mismo(): void
