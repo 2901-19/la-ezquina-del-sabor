@@ -26,7 +26,7 @@ solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
 | Transportes | `TransporteImpresion` (interface) con `ImpresoraCompartida` (`\\localhost\Nombre`), `RedImpresora` (TCP 9100), `PuertoSerie` (`\\.\COMn` o `/dev/rfcomm0`), `Registro` (tests) y `TransporteNulo`. `impresora_tipo` + `impresora_nombre` / `impresora_host` / `impresora_puerto` eligen el canal, y `ImpresionService::enviarAhora()` imprime dentro del request |
 | `resources/js/impresora.js` | **Eliminado** (§12.1): el navegador dejó de ser canal de impresión y con él se fueron `@point-of-sale/webserial-receipt-printer` y `@point-of-sale/webbluetooth-receipt-printer` |
 | Configuracion | `ancho_papel` (58), `impresora_tipo`, `impresora_nombre`, `impresora_equipo`, `impresora_host`, `impresora_puerto_red`, `impresora_puerto`. `impresora_activa` ya no existe |
-| Disparo actual | Sigue siendo el navegador al abrir el ticket; P6 lo mueve al servidor, en el mismo request de la operación (§12.1) |
+| Disparo actual | **Hecho (P6):** `POST /comandas` imprime la comanda de cocina después del commit y el POS avisa `Impresa en cocina` / `NO IMPRIMIÓ: motivo`. El ticket de venta aún se pregunta en la pantalla de cobro (P9) |
 | Sin | Worker/service de Windows, ADICIONAL por diff, pantalla Sistema → Impresora, venta solo Bs |
 
 Lo que cambia respecto a la versión inicial del plan: el navegador deja de
@@ -288,7 +288,7 @@ informa y el total no correspondería a lo pagado. `ABONO Bs` en negrita.
 | **P4** | Canales de impresión | `TransporteImpresion` + `ImpresoraCompartida` (`copy` a `\\localhost\Nombre`), `RedImpresora` (9100), `PuertoSerie`, `Registro`, `TransporteNulo`; Ajustes elige el canal | Escribe en un socket TCP real, en un archivo que hace de puerto y en el fake; sin dependencias nuevas de composer ni de npm |
 | **P2b** | Bytes ESC/POS | `RendererEscpos` (CP850, negrita, doble alto, corte) + `?formato=escpos`; el navegador manda bytes crudos | Assert sobre los bytes del endpoint, no sobre el DOM |
 | **P5** | *(opcional)* Reintento residente | Comando que vacía la cola + latido; servicio de Windows solo si se quiere sin intervención | Con la impresora apagada la cola acumula; `Imprimir todas` de P10 la vacía sin servicio; si se instala, el latido cae a rojo al morir el proceso |
-| **P6** | Autoimpresión | Crear comanda → encolar; aviso de fallo sin bloquear | La creación nunca falla por la impresora; el aviso aparece en la pantalla de origen |
+| **P6** | Autoimpresión | ~~Encolar desde el navegador~~ → `ImpresionService::imprimirCocina()` dentro del request de creación y aviso en la respuesta | ✅ La creación nunca falla por la impresora; el aviso aparece en el POS y en Pedidos |
 | **P7** | ADICIONAL | Diff de líneas al editar comanda ya impresa | Solo imprime lo nuevo; si no hay líneas nuevas, no imprime |
 | **P8** | DUPLICADO | Reimpresión desde UI con snapshot original | Reimprime el contenido original + sello; no se confunde con un pedido nuevo |
 | **P9** | Ticket de venta | Layout §6.4/§6.5 solo Bs + diálogo al cobrar | Nunca imprime USD/tasa; `No imprimir` no encola nada; cobro parcial sale como abono |
