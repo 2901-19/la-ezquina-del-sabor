@@ -119,7 +119,11 @@ La impresora del local es una **HPRT MPT-II** (58 mm de papel, 48 mm imprimibles
 | **Impresora de Windows (compartida)** ← recomendado | Nombre compartido corto, sin espacios (p. ej. `MPT-II`), y el equipo (`localhost` si es la misma caja) | USB con driver de texto. Es el camino de `new_FactusEzperanzaVeliz` |
 | **Puerto serie** | `COM3` (Windows) o `/dev/rfcomm0` (Linux) | Bluetooth SPP, o USB que exponga COM (CH340/CP210x) |
 | **Impresora de red** | IP + puerto raw (9100) | Modelos con LAN/WiFi |
-| **Sin impresora** | — | La cola acumula; se imprime desde Sistema → Impresora |
+| **Sin impresora** | — | Apaga el canal aunque quede un puerto guardado: la cola acumula y se imprime desde Sistema → Impresora |
+
+Un registro sin `impresora_tipo` (instalación anterior a este módulo) queda en
+`auto`: usa el puerto serie si hay uno definido. Elegir **Sin impresora** sí lo
+desactiva, aunque el puerto siga escrito.
 
 ### 4.2 Windows: canal compartido (la caja de producción)
 
@@ -171,11 +175,20 @@ red.
 ### 4.5 Qué pasa cuando falla
 
 - La operación (crear comanda, cobrar) **nunca** se revierte por la impresora:
-  el trabajo queda en la tabla `impresiones` con `estado = error` y el motivo.
-- **Sistema → Impresora** lista los pendientes del día y permite
-  *Reintentar* / *Imprimir todas* / *Reimprimir (DUPLICADO)*.
-- Ver el documento tal como lo recibirá el papel:
-  `/comandas/{id}/ticket?formato=texto` (texto) o `?formato=escpos` (bytes).
+  el pedido se guarda y el trabajo queda en la tabla `impresiones` con
+  `estado = error` (canal roto) o `pendiente` (canal apagado) y el motivo.
+- El POS y la pantalla de Pedidos lo avisan en el mismo momento:
+  *"NO IMPRIMIÓ: …"*, *"Adicional pendiente"*, *"ticket sin imprimir"*.
+- **Sistema → Impresora** (permiso `configurar`) es la pantalla del operador:
+  arriba dice qué canal está activo y a dónde escribe; los botones
+  *Ticket de prueba* e *Imprimir todas* actúan sobre la cola; la grilla lista
+  las pendientes del día o el historial completo, y cada fila permite
+  *Ver el papel*, *Reintentar*, *Cancelar* y *Reimprimir (DUPLICADO)*.
+- Un papel cuya jornada ya está cerrada queda `rezagado`: no se imprime, porque
+  sería un pedido de otro día.
+- El documento guardado en la fila es inmutable: se puede revisar cómo salió,
+  aunque la comanda haya cambiado después (`/impresiones/{id}`,
+  `?formato=texto` o `?formato=escpos`).
 
 ### 4.6 Solución de problemas
 
@@ -189,7 +202,42 @@ red.
 | Acentos raros | Impresora en otra tabla de códigos | El sistema fija CP850 (`ESC t 2`); probar `?formato=texto` para descartar el papel |
 | No corta | La MPT-II no tiene cuchilla | El ticket termina con 3 líneas en blanco para romper a mano |
 
-## 6. Operación diaria
+### 4.7 Qué papel sale y cuándo
+
+| Papel | Cuándo sale | Qué lleva |
+| --- | --- | --- |
+| **COMANDA #NNN** | Al confirmar la comanda nueva | Número en doble alto, cliente/referencia, bloques `AQUI` / `LLEVAR` / `DELIVERY`, cantidad en negrita, notas. Sin teléfono, sin precios |
+| **ADICIONAL · COMANDA #NNN** | Al editar una comanda ya impresa, **solo** si hay líneas nuevas | Marco de asteriscos y únicamente lo que falta en el papel (línea nueva, aumento de cantidad o cambio de tipo de consumo) |
+| **DUPLICADO HH:MM** | Al pulsar *Reimprimir* | Copia exacta del papel que ya salió, con el sello bajo el número |
+| **Ticket #NNN (venta)** | Al cobrar, si se acepta *Imprimir* | Negocio, fecha, cliente, líneas en Bs y `TOTAL Bs`. Nunca dólar ni tasa |
+| **ABONO Bs / SALDO PENDIENTE Bs** | Al cobrar una parte | Recibo corto sin lista de productos |
+| **Ticket de prueba** | Desde Sistema → Impresora o Ajustes | Sirve para validar ancho, acentos y canal |
+
+En la pantalla de cobro siempre se pregunta **Imprimir / No imprimir**: si se
+elige *No imprimir* (o se cierra el aviso) no se encola nada y la venta queda
+cobrada igual.
+
+### 4.8 Pre-vuelo de la impresora el primer día
+
+1. Papel 58 mm con la cara térmica hacia el cabezal (rayar el papel: la marca
+   queda en la cara que imprime).
+2. USB conectado y encendida; anotar qué hace Windows:
+   - ¿apareció un **COM** nuevo? → canal *Puerto serie* con ese `COMn`.
+   - ¿solo "USB Printing Support"? → canal **compartido** con driver
+     *Generic / Text Only* (§4.2).
+   - ¿ni una ni otra? → emparejar por Bluetooth (PIN `0000`) y crear el puerto
+     COM saliente (§4.3).
+3. **Sistema → Configuración → Impresora**: canal, datos y ancho **58 mm** →
+   Guardar.
+4. **Sistema → Impresora → Ticket de prueba**: debe salir alineado, con tildes
+   y la ñ legibles.
+5. Crear una comanda de prueba y verla en **Cocina**; reimprimirla y comprobar
+   que el segundo papel dice `DUPLICADO`.
+6. Apagar la impresora y crear otra comanda: el sistema **no** debe fallar y la
+   fila debe quedar en `error`. Encender y pulsar *Imprimir todas*.
+7. Dejar la PC de caja sin suspensión (§3) y la impresora encendida al abrir.
+
+## 5. Operación diaria
 
 1. **Apertura**: iniciar sesión → Abrir jornada con tasa BCV y monto inicial.
 2. **Pedidos**: tomar comanda (cliente, productos, tipo de entrega, notas) →
@@ -249,14 +297,19 @@ red.
   fijo** (nunca mayor al precio del combo) y se aplica sobre la suma de los
   componentes.
 
-## 7. Lista de verificación (UAT) antes de operar
+## 6. Lista de verificación (UAT) antes de operar
 
 - [ ] Login con cada rol (admin, recepcionista, cocinero) y permisos correctos.
 - [ ] Un usuario desactivado no puede iniciar sesión y conserva su historial.
 - [ ] No se puede cerrar la jornada con una comanda abierta.
 - [ ] Apertura de jornada con tasa del día.
 - [ ] Comanda con líneas comer aquí, llevar y delivery (teléfono obligatorio).
-- [ ] Impresión de comanda en la térmica (texto legible, 80 mm).
+- [ ] Comanda impresa en la MPT-II (58 mm, 32 columnas, legible a 1 m) y aviso
+      en pantalla si la impresora estaba apagada.
+- [ ] Edición de una comanda impresa saca solo el **ADICIONAL**; reimprimir saca
+      el **DUPLICADO**.
+- [ ] Cobro con *Imprimir* (ticket en Bs) y con *No imprimir* (sin fila en cola).
+- [ ] **Sistema → Impresora** sin permiso `configurar` responde 403.
 - [ ] Kanban de cocina actualiza estados; entrega parcial funciona.
 - [ ] Cobro multi-método y cierre automático de la comanda.
 - [ ] Venta a crédito y abono posterior reflejados en Créditos.
@@ -265,7 +318,7 @@ red.
 - [ ] Reporte de ventas exportado a Excel y PDF.
 - [ ] Respaldo manual descargado y restaurado en una base de prueba.
 
-## 8. Problemas comunes
+## 7. Problemas comunes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
@@ -273,5 +326,8 @@ red.
 | Página sin estilos | Assets sin compilar | `npm ci && npm run build` |
 | Error de conexión a BD | Credenciales o servicio caído | `systemctl status postgresql`, revisar `.env` |
 | Fechas corridas | Zona horaria | `APP_TIMEZONE=America/Caracas` + `config:clear` |
-| Impresión con encabezados | Configuración del navegador | Desactivar encabezados/pies |
+| Sale un ticket de más al editar | Es el **ADICIONAL** con las líneas nuevas | Es correcto: cocina no tenía ese papel |
+| Imprime lo mismo dos veces | Se pulsó *Reimprimir* | El segundo papel sale con sello `DUPLICADO` |
+| *Imprimir todas* no hace nada | Las filas están `rezagado` (jornada cerrada) o `cancelada` | Ver Sistema → Impresora con el filtro Historial |
+| No sale ticket de venta | Se eligió *No imprimir* al cobrar | Volver a cobrar o usar *Reimprimir* desde Pedidos |
 | Respaldo falla | `pg_dump` ausente o sin permisos | Instalar cliente PostgreSQL; revisar logs |

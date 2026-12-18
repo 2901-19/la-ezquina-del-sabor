@@ -11,9 +11,14 @@
 
 ## 0. Estado actual del módulo (lo que ya existe)
 
-Rama `fix/auditoria-ponytail`. Bloques **P1, P3, P2, P2b y P4 cerrados**; quedan
-P5 (worker), P6 (autoimpresión), P7 (ADICIONAL), P8 (DUPLICADO en UI), P9 (venta
-solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
+Rama `fix/auditoria-ponytail`. **Bloques cerrados: P1, P2, P2b, P3, P4, P6, P7,
+P8, P9, P10 y P11.** Queda P5 (worker residente), que sigue **opcional**: sin él
+la cola se vacía a mano desde Sistema -> Impresora.
+
+Commit de cada bloque: P2 9a6c5b8, P2b e8ac5fb, P4 bb7f75e y 570a757, navegador
+fuera del canal 971d832, P6 3f18c01, P7 fb6a983, P8 ed3b48b, P9 9f6f6ef, P10
+ba7142a (con 64fcf0e, que arregla el formulario de Ajustes que no dejaba guardar
+nada) y P11, la matriz de pruebas con el RUNBOOK de Windows.
 
 | Pieza | Realidad hoy |
 | --- | --- |
@@ -26,8 +31,11 @@ solo Bs), P10 (pantalla Impresora) y P11 (matriz + RUNBOOK Windows).
 | Transportes | `TransporteImpresion` (interface) con `ImpresoraCompartida` (`\\localhost\Nombre`), `RedImpresora` (TCP 9100), `PuertoSerie` (`\\.\COMn` o `/dev/rfcomm0`), `Registro` (tests) y `TransporteNulo`. `impresora_tipo` + `impresora_nombre` / `impresora_host` / `impresora_puerto` eligen el canal, y `ImpresionService::enviarAhora()` imprime dentro del request |
 | `resources/js/impresora.js` | **Eliminado** (§12.1): el navegador dejó de ser canal de impresión y con él se fueron `@point-of-sale/webserial-receipt-printer` y `@point-of-sale/webbluetooth-receipt-printer` |
 | Configuracion | `ancho_papel` (58), `impresora_tipo`, `impresora_nombre`, `impresora_equipo`, `impresora_host`, `impresora_puerto_red`, `impresora_puerto`. `impresora_activa` ya no existe |
-| Disparo actual | **Hecho (P6):** `POST /comandas` imprime la comanda de cocina después del commit y el POS avisa `Impresa en cocina` / `NO IMPRIMIÓ: motivo`. El ticket de venta aún se pregunta en la pantalla de cobro (P9) |
-| Sin | Worker/service de Windows, ADICIONAL por diff, pantalla Sistema → Impresora, venta solo Bs |
+| Disparo actual | **Hecho (P6, P7, P9):** `POST /comandas` imprime la comanda y avisa `Impresa en cocina` / `NO IMPRIMIÓ: motivo`; `PUT /comandas/{id}` saca el **ADICIONAL** con solo las líneas nuevas; `POST /comandas/{id}/cobrar` con `imprimir=true` saca el ticket de venta (o el recibo de **abono** si no salda) y sin ese flag no encola nada |
+| Reimpresión | **Hecho (P8):** `POST /comandas/{id}/reimprimir` y `…/reimprimir-venta` crean una fila `duplicado = true` con el snapshot original y el sello `DUPLICADO HH:MM` bajo el número |
+| Pantalla | **Hecho (P10):** `GET /sistema/impresora` (permiso `configurar`) con canal, contadores, ticket de prueba, cola en DataTables y acciones reintentar / cancelar / imprimir todas |
+| Jornadas cerradas | **Hecho (P11):** `despachar()` marca `rezagado` el papel de una comanda cuya jornada ya cerró, en vez de imprimirlo |
+| Sin | Worker/service de Windows (P5, opcional) y validación física con la MPT-II en la PC de caja (`docs/RUNBOOK.md` §4.8) |
 
 Lo que cambia respecto a la versión inicial del plan: el navegador deja de
 formatear. El §2.6 ("un solo motor") se cumple en el servidor, y el transporte

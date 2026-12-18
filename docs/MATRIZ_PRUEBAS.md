@@ -135,6 +135,44 @@ automatizados de `tests/`. Todos los casos corren con PostgreSQL.
 | Listado de clientes sin N+1 | `Feature/Clientes/ClienteListadoTest` |
 | Respaldo en cola con lock (sin `pg_dump` en la petición) | `Feature/Sistema/BackupTest` |
 
+## Impresión (plan_impresion, P1–P11)
+
+Matriz de los 18 casos mínimos del §11 del plan. Todos corren en PostgreSQL y
+**sin hardware**: los canales se prueban contra un archivo que hace de puerto, un
+socket TCP local y el transporte `Registro`.
+
+| # | Caso | Prueba automatizada | Resultado |
+| --- | --- | --- | --- |
+| 1 | Comanda con los 3 tipos de consumo agrupa y conserva 32 columnas | `Comandas/TicketDocumentoTest::test_ninguna_linea_desborda_el_ancho_del_papel`, `Impresiones/TransporteImpresionTest::test_escribe_los_bytes_completos_en_el_dispositivo` | ✅ |
+| 2 | Cantidad en negrita y producto normal (bytes ESC/POS) | `Comandas/TicketEscposTest::test_la_cantidad_sale_en_negrita_y_el_nombre_no` | ✅ |
+| 3 | Nota de ítem y nota general impresas; teléfono ausente | `Comandas/TicketTest::test_ticket_de_cocina_muestra_los_datos_requeridos`, `test_la_comanda_de_cocina_no_lleva_telefono_ni_precios` | ✅ |
+| 4 | Comanda sin cliente registrado usa `nombre_cliente_temporal` | `Comandas/TicketDocumentoTest::test_sin_cliente_el_documento_usa_la_referencia_o_sin_cliente` | ✅ |
+| 5 | Edición que agrega 2 líneas → `adicional` con esas 2 y nada más | `Impresiones/AdicionalCocinaTest::test_agregar_un_producto_imprime_solo_la_linea_nueva`, `test_aumentar_la_cantidad_imprime_la_diferencia` | ✅ |
+| 6 | Edición que no agrega líneas → cero impresiones nuevas | `AdicionalCocinaTest::test_una_edicion_sin_lineas_nuevas_no_saca_papel`, `test_bajar_la_cantidad_no_imprime_nada`, `test_dos_ediciones_seguidas_no_repite_lo_ya_anotado` | ✅ |
+| 7 | Reimpresión → `duplicado = true` y mismo snapshot aunque la comanda mutó | `Impresiones/ReimpresionCocinaUiTest::test_la_reimpresion_reproduce_el_papel_original_no_la_comanda_de_hoy`, `Impresiones/ImpresionColaTest::test_reimprimir_copia_el_documento_original_con_sello_duplicado` | ✅ |
+| 8 | Impresión falla → comanda creada, fila en `error` con motivo, reintento | `AutoimpresionComandaTest::test_impresora_apagada_no_revierte_el_pedido`, `ImpresionColaTest::test_marcar_error_y_reintentar`, `PantallaImpresoraTest::test_reintentar_un_canal_roto_devuelve_422_con_el_motivo` | ✅ |
+| 9 | Pendientes del día → *Imprimir todas* las saca en orden de creación | `PantallaImpresoraTest::test_imprimir_todas_vacia_la_cola_del_dia` | ✅ |
+| 10 | Cobro: *Imprimir* encola `venta`, *No imprimir* no encola | `TicketVentaBolivaresTest::test_no_imprimir_no_encola_nada`, `test_un_cliente_que_no_envia_el_flag_no_imprime`, `test_el_ticket_sale_por_el_canal_configurado` | ✅ |
+| 11 | Ticket de venta sin `USD` ni `Tasa`, total en Bs (`1.234,56`) | `TicketVentaBolivaresTest::test_el_ticket_no_imprime_dolares_ni_tasa`, `test_los_importes_usan_separadores_venezolanos`, `test_las_lineas_suman_el_total_del_ticket` | ✅ |
+| 12 | Anulada → pendientes `cancelada`, no imprime ni reimprime | `ImpresionColaTest::test_cancelar_pendientes_deja_intactas_las_ya_impresas`, `AdicionalCocinaTest::test_una_comanda_anulada_no_genera_adicional`, `ReimpresionCocinaUiTest::test_una_comanda_anulada_no_se_reimprime` | ✅ |
+| 13 | `prueba` respeta el ancho 58/80 configurado | `Sistema/ConfiguracionTest::test_el_ticket_de_prueba_respeta_el_ancho_de_58_mm`, `PantallaImpresoraTest::test_el_ticket_de_prueba_sale_por_el_canal` | ✅ |
+| 14 | 403 en Sistema → Impresora sin permiso `configurar` | `PantallaImpresoraTest::test_sin_permiso_configurar_toda_la_pantalla_es_403` (7 rutas) | ✅ |
+| 15 | Ñ, tildes y `$` sobreviven CP850 | `Comandas/TicketEscposTest::test_las_tildes_y_la_enye_salen_en_cp850` | ✅ |
+| 16 | Cobro parcial → recibo de **abono**; cobro que salda → ticket completo | `TicketVentaBolivaresTest::test_un_cobro_parcial_imprime_el_recibo_de_abono`, `test_el_cierre_con_abonos_previos_muestra_abonos_y_pagado_ahora` | ✅ |
+| 17 | Pendientes de jornada cerrada → `rezagado`, no imprimen | `PantallaImpresoraTest::test_un_papel_de_una_jornada_cerrada_queda_rezagado_y_no_imprime` | ✅ (camino manual; el worker opcional P5 sigue sin implementar) |
+| 18 | Combo de 3 ítems → una sola línea con el nombre del combo | `Comandas/TicketDocumentoTest::test_un_combo_sale_como_una_sola_linea_con_su_nombre` | ✅ |
+
+Canales de salida (P4): `Impresiones/TransporteImpresionTest` cubre puerto serie
+(normaliza `COM3` → `\\.\COM3`, escribe en un archivo, falla con motivo legible
+si el dispositivo no existe), impresora compartida de Windows (`copy` a
+`\\localhost\MPT-II`, rechaza nombres inventados), red TCP 9100 (bytes reales
+sobre un socket local y fallo rápido si está apagada), `Registro` y `TransporteNulo`.
+
+**Pendiente en sitio (no se puede automatizar):** validar el enlace físico de la
+MPT-II en la PC de caja (USB con puerto COM o Bluetooth SPP) y el comportamiento
+del spooler de Windows con el driver *Generic / Text Only*. Pasos y criterios en
+`docs/RUNBOOK.md` §4.2, §4.3 y §4.8.
+
 ## Flujo de punta a punta
 
 `Feature/FlujoOperativoTest::test_flujo_operativo_de_punta_a_punta` recorre:
