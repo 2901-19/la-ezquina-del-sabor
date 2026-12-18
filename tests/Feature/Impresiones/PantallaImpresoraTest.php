@@ -258,6 +258,29 @@ class PantallaImpresoraTest extends TestCase
         $this->assertSame('pendiente', $impresion->fresh()->estado);
     }
 
+    public function test_un_papel_de_una_jornada_cerrada_queda_rezagado_y_no_imprime(): void
+    {
+        $this->canal();
+
+        $impresion = $this->cola->encolarCocina($this->comanda);
+        $jornada = $this->comanda->jornada;
+        $jornada->update(['estado' => 'cerrada', 'fecha_cierre' => now()]);
+
+        $esta = $this->cola->enviarAhora($impresion);
+
+        $this->assertSame('rezagado', $esta->estado);
+        $this->assertStringContainsString('quedó cerrada', (string) $esta->ultimo_error);
+        $this->assertLessThanOrEqual(0, (int) $esta->intentos, 'no cuenta como intento: no se tocó el canal');
+        $this->assertSame('', (string) file_get_contents($this->puerto));
+
+        // Ya no está en la cola: "Imprimir todas" no lo va a intentar nunca.
+        $this->postJson('/impresiones/pendientes/imprimir')
+            ->assertStatus(200)
+            ->assertJsonPath('data.impresa', 0);
+
+        $this->assertSame('rezagado', $esta->fresh()->estado);
+    }
+
     public function test_el_estado_json_refleja_lo_que_ve_la_pantalla(): void
     {
         $this->canal();

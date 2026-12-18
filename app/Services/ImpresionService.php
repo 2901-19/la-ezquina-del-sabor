@@ -277,7 +277,7 @@ class ImpresionService
      */
     public function pendientes(?Jornada $jornada = null): Collection
     {
-        $consulta = Impresion::query()->pendientes()->with('comanda');
+        $consulta = Impresion::query()->pendientes()->with('comanda.jornada');
 
         if ($jornada) {
             $consulta->whereHas('comanda', fn ($q) => $q->where('jornada_id', $jornada->id));
@@ -368,6 +368,14 @@ class ImpresionService
      */
     public function despachar(Impresion $impresion, TransporteImpresion $transporte): Impresion
     {
+        // El papel de una jornada cerrada pertenece a otro día: sacarlo ahora
+        // confunde a cocina más de lo que informa (§5.8).
+        $jornada = $impresion->comanda?->jornada;
+
+        if ($jornada !== null && $jornada->estado !== 'abierta') {
+            return $this->marcarRezagado($impresion, $jornada);
+        }
+
         try {
             $transporte->enviar($this->bytes($impresion));
         } catch (ImpresionFallo $e) {
@@ -379,6 +387,27 @@ class ImpresionService
         }
 
         return $this->marcarImpresa($impresion, $transporte->identificador());
+    }
+
+    /**
+     * La fila deja de estar pendiente: no se imprime y queda marcada con el
+     * motivo, para que la pantalla lo diga en vez de reintentar para siempre.
+     */
+    public function marcarRezagado(Impresion $impresion, Jornada $jornada): Impresion
+    {
+        $motivo = 'La jornada del '.($jornada->fecha_apertura?->format('d/m/Y') ?? 'registro').' quedó cerrada; el papel es de otro día.';
+
+        $impresion->update([
+            'estado' => 'rezagado',
+            'ultimo_error' => $motivo,
+        ]);
+
+        Log::info('Impresión rezagada por jornada cerrada', [
+            'impresion_id' => $impresion->id,
+            'jornada_id' => $jornada->id,
+        ]);
+
+        return $impresion;
     }
 
     public function marcarImpresa(Impresion $impresion, string $transporte): Impresion
