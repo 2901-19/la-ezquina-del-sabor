@@ -10,8 +10,6 @@ class Impresion extends Model
 {
     public const TIPOS = ['comanda', 'adicional', 'venta', 'prueba'];
 
-    public const DESTINOS = ['cocina', 'caja'];
-
     public const TRANSPORTES = ['compartida', 'red', 'serie', 'manual', 'nulo'];
 
     public const ESTADOS = ['pendiente', 'impresa', 'error', 'cancelada', 'rezagado'];

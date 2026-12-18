@@ -47,7 +47,7 @@ A full-journey model of a small Latin American eatery POS: a single static proto
 
 - `Vistas-del-sistema/` — the 24 working HTML views of the prototype.
 - `Vistas-del-sistema/assets/app.css` — the custom token system used across views.
-- `Web-Prototype.zip` — backup of the original 24 views.
+- `docs/originales/` — el plan de desarrollo y los requisitos funcionales entregados por el negocio (PDF y DOCX), fuente de `plan_desarrollo.md` y `requisitos.md`.
 - Corrected canonical data (jornada, tasa, catalog, credits) embedded in the views; no external data source exists.
 - Absence: there is no real backend, API, database, or production data, and none should be fabricated.
 

@@ -31,11 +31,11 @@ class ImpresionService
     /**
      * @return Impresion|null null si la cola falló (queda en el log)
      */
-    public function encolarCocina(Comanda $comanda, bool $adicional = false, ?int $usuarioId = null): ?Impresion
+    public function encolarCocina(Comanda $comanda, ?int $usuarioId = null): ?Impresion
     {
         return $this->encolarDocumento(
             $this->tickets->documentoCocina($comanda),
-            $adicional ? 'adicional' : 'comanda',
+            'comanda',
             $comanda,
             'cocina',
             $usuarioId,
@@ -60,9 +60,9 @@ class ImpresionService
     /**
      * Encola e imprime en el mismo request: el camino normal del módulo.
      */
-    public function imprimirCocina(Comanda $comanda, bool $adicional = false, ?int $usuarioId = null): ?Impresion
+    public function imprimirCocina(Comanda $comanda, ?int $usuarioId = null): ?Impresion
     {
-        $impresion = $this->encolarCocina($comanda, $adicional, $usuarioId);
+        $impresion = $this->encolarCocina($comanda, $usuarioId);
 
         return $impresion === null ? null : $this->enviarAhora($impresion);
     }
@@ -289,11 +289,6 @@ class ImpresionService
     /**
      * @return Collection<int, Impresion>
      */
-    public function historial(int $limite = 25): Collection
-    {
-        return Impresion::with('comanda', 'usuario')->latest('id')->limit($limite)->get();
-    }
-
     public function texto(Impresion $impresion): string
     {
         return $this->tickets->textoDocumento(DocumentoTicket::desdeSnapshot($impresion->documento));

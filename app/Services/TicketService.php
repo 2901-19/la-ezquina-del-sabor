@@ -409,11 +409,6 @@ class TicketService
         return (new RendererEscpos($this->ancho()))->render($documento);
     }
 
-    public function escposPrueba(): string
-    {
-        return $this->escposDocumento($this->documentoPrueba());
-    }
-
     /**
      * @param  array<string, mixed>  $linea
      * @return list<string>
@@ -452,16 +447,6 @@ class TicketService
             'comer_aqui' => 'AQUI',
             'llevar' => 'LLEVAR',
             'delivery' => 'DELIVERY',
-            default => $tipo,
-        };
-    }
-
-    public function etiquetaEntrega(string $tipo): string
-    {
-        return match ($tipo) {
-            'comer_aqui' => 'Aquí',
-            'llevar' => 'Llevar',
-            'delivery' => 'Delivery',
             default => $tipo,
         };
     }
