@@ -226,8 +226,18 @@ Hora : 16/12 21:52
 --------------------------------
 >>> LLEVAR
 --------------------------------
-[1] REFRECO 350ML
+3x REFRECO 350ML
 ```
+
+Notas de implementación (P7, commit `fb6a983`): el marcador de cantidad es el
+mismo de la comanda (`3x`, en negrita) y no `[3]`, para que cocina lea los dos
+tickets con la misma costumbre; el marco de asteriscos sale de
+`DocumentoTicket::separador('astros')`. La diferencia se calcula contra todas las
+filas `comanda`/`adicional` de la comanda que no estén `cancelada`, comparando por
+`detalle_id` (guardado como metadato en cada línea del snapshot, no se imprime),
+de modo que una edición reiterada no repite lo ya anotado. Si el ticket base
+todavía no salió (cola `pendiente` o `error`), el adicional lleva igual las líneas
+nuevas: al encender la impresora salen los dos papeles y no se pierde pedido.
 
 ### 6.3 Reimpresión
 
