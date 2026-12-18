@@ -162,6 +162,11 @@ Get-Printer -Name "MPT-II" -ErrorAction SilentlyContinue   # debe aparecer
 
 ### 4.4 Linux (equipo de desarrollo)
 
+**Atajo:** `sudo ./scripts/mpt2-linux.sh` hace los cuatro pasos de abajo de una
+vez (grupo del puerto, `rfcomm bind`, servicio que lo rehace al arrancar y una
+línea de prueba). Después hay que cerrar la sesión y volver a entrar. Los pasos
+manuales, por si hace falta ver qué hizo:
+
 Pasos en orden, con la impresora **encendida** y cerca del equipo:
 
 ```bash
