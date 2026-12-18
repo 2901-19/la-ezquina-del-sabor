@@ -9,7 +9,7 @@ class Permiso extends Model
 {
     protected $table = 'permisos';
 
-    protected $fillable = ['codigo', 'descripcion'];
+    protected $fillable = ['codigo', 'descripcion', 'modulo'];
 
     public function roles(): BelongsToMany
     {

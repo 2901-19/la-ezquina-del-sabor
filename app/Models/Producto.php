@@ -4,19 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Producto extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'productos';
 
-    protected $fillable = ['categoria_id', 'receta_id', 'indexar_costo_receta', 'nombre', 'tipo_precio', 'costo_usd', 'margen_ganancia', 'precio_usd', 'es_combo', 'activo'];
+    protected $fillable = ['receta_id', 'indexar_costo_receta', 'nombre', 'tipo_precio', 'costo_usd', 'margen_ganancia', 'precio_usd', 'tipo_descuento', 'valor_descuento', 'es_combo', 'activo'];
 
     protected $casts = ['activo' => 'boolean', 'es_combo' => 'boolean', 'indexar_costo_receta' => 'boolean', 'costo_usd' => 'decimal:2'];
-
-    public function categoria()
-    {
-        return $this->belongsTo(Categoria::class);
-    }
 
     public function receta()
     {

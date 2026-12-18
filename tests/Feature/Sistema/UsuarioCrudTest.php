@@ -58,4 +58,65 @@ class UsuarioCrudTest extends TestCase
             ->assertJsonFragment(['nombre_completo' => 'Inactivo Uno'])
             ->assertJsonMissing(['nombre_completo' => 'Activo Uno']);
     }
+
+    public function test_desactivar_conserva_el_usuario_y_no_lo_borra(): void
+    {
+        $usuario = Usuario::create([
+            'rol_id' => $this->user->rol_id,
+            'username' => 'cajero',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Cajero',
+            'activo' => true,
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->patchJson('/sistema/usuarios/'.$usuario->id.'/estado');
+
+        $response->assertStatus(200)->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'activo' => false]);
+    }
+
+    public function test_activar_usuario_desactivado(): void
+    {
+        $usuario = Usuario::create([
+            'rol_id' => $this->user->rol_id,
+            'username' => 'cajero',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Cajero',
+            'activo' => false,
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->patchJson('/sistema/usuarios/'.$usuario->id.'/estado');
+
+        $response->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertTrue($usuario->fresh()->activo);
+    }
+
+    public function test_no_puede_desactivar_su_propio_usuario(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->patchJson('/sistema/usuarios/'.$this->user->id.'/estado');
+
+        $response->assertStatus(409);
+        $this->assertTrue($this->user->fresh()->activo);
+    }
+
+    public function test_cambiar_estado_requiere_permiso(): void
+    {
+        $rolSinPermiso = Role::create(['nombre' => 'Consulta', 'descripcion' => 'Solo lectura']);
+        $consulta = Usuario::create([
+            'rol_id' => $rolSinPermiso->id,
+            'username' => 'consulta',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Consulta',
+            'activo' => true,
+        ]);
+
+        $response = $this->actingAs($consulta)
+            ->patchJson('/sistema/usuarios/'.$this->user->id.'/estado');
+
+        $response->assertStatus(403);
+    }
 }

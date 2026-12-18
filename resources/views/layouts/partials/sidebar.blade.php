@@ -53,6 +53,10 @@
             <i class="bi bi-people"></i>
             <span>Clientes</span>
         </a>
+        <a href="{{ route('tarjetas.index') }}" class="nav-item" data-module="clientes">
+            <i class="bi bi-credit-card-2-front"></i>
+            <span>Tarjetas de regalo</span>
+        </a>
         @endcan
         @can('permiso', 'gestionar_creditos')
         <a href="{{ route('creditos.index') }}" class="nav-item" data-module="creditos">
@@ -73,10 +77,34 @@
             <span>Usuarios</span>
         </a>
         @endcan
+        @can('permiso', 'gestionar_permisos')
+        <a href="{{ route('sistema.permisos.index') }}" class="nav-item" data-module="permisos">
+            <i class="bi bi-shield-lock"></i>
+            <span>Permisos</span>
+        </a>
+        @endcan
         @can('permiso', 'cierre_jornada')
         <a href="{{ route('jornada.cierre') }}" class="nav-item" data-module="cierre">
             <i class="bi bi-calendar-check"></i>
             <span>Cierre de Jornada</span>
+        </a>
+        @endcan
+        @can('permiso', 'ver_papelera')
+        <a href="{{ route('sistema.papelera') }}" class="nav-item" data-module="sistema">
+            <i class="bi bi-trash3"></i>
+            <span>Papelera</span>
+        </a>
+        @endcan
+        @can('permiso', 'ver_auditoria')
+        <a href="{{ route('sistema.auditoria') }}" class="nav-item" data-module="sistema">
+            <i class="bi bi-shield-check"></i>
+            <span>Auditoría</span>
+        </a>
+        @endcan
+        @can('permiso', 'configurar')
+        <a href="{{ route('sistema.impresora') }}" class="nav-item" data-module="sistema">
+            <i class="bi bi-printer"></i>
+            <span>Impresora</span>
         </a>
         @endcan
         @can('permiso', 'configurar')

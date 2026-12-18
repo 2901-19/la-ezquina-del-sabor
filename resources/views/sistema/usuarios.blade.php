@@ -1,19 +1,17 @@
 @extends('layouts.app')
 @section('title', 'Usuarios')
+@section('page_title', 'Usuarios y Permisos')
+@section('page_actions')
+@can('permiso', 'gestionar_permisos')
+<a href="{{ route('sistema.permisos.index') }}" class="btn-ghost-brand">
+    <i class="bi bi-shield-lock"></i> Permisos por rol
+</a>
+@endcan
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalUsuario">
+    <i class="bi bi-person-plus"></i> Nuevo usuario
+</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <div class="page-eyebrow">Sistema</div>
-        <h1 class="page-title">Usuarios y Permisos</h1>
-        <p class="page-sub">Gestiona los usuarios del sistema</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalUsuario">
-            <i class="bi bi-person-plus"></i> Nuevo usuario
-        </button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar usuario…" class="input-brand" aria-label="Buscar usuario" />
@@ -95,9 +93,53 @@
 document.addEventListener('DOMContentLoaded', function() {
     initDataTable('tablaUsuarios', '{{ route("sistema.usuarios.data") }}', [
         {data:'nombre_completo',name:'nombre_completo'},
-        {data:'rol.nombre',name:'rol_id'},{data:'activo',name:'activo'},
+        {data:'rol.nombre',name:'rol_id'},{data:'activo',name:'activo',render:function(d){return renderActivo(d);}},
         {data:'created_at',name:'created_at',render:function(d){return formatDate(d);}},{data:'acciones',name:'acciones',orderable:false,searchable:false}
     ], { '#fRol': 1, '#fEstado': 2 });
+});
+
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-act="estado"]');
+    if (!btn) return;
+
+    e.preventDefault();
+    var activo = btn.getAttribute('data-activo') === '1';
+    var url = btn.getAttribute('data-url');
+
+    Swal.fire({
+        title: activo ? '¿Desactivar usuario?' : '¿Activar usuario?',
+        text: activo
+            ? 'No podrá iniciar sesión, pero sus ventas e historial se conservan.'
+            : 'Volverá a poder iniciar sesión con su contraseña actual.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: activo ? 'Sí, desactivar' : 'Sí, activar',
+        cancelButtonText: 'Cancelar'
+    }).then(function(r) {
+        if (!r.isConfirmed) return;
+
+        var token = document.querySelector('meta[name="csrf-token"]');
+
+        fetch(url, {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.success) {
+                showToast(data.message, 'success');
+                location.reload();
+            } else {
+                showToast(data.message || 'No se pudo cambiar el estado.', 'error');
+            }
+        })
+        .catch(function() { showToast('No se pudo cambiar el estado.', 'error'); });
+    });
 });
 </script>
 @endpush

@@ -11,7 +11,7 @@ class ConfiguracionSeeder extends Seeder
     {
         $configs = [
             // Tasa BCV
-            'tasa_bcv' => '818.00',
+            'tasa_bcv' => (string) config('negocio.tasa_bcv_fallback'),
 
             // Datos del negocio
             'nombre_negocio' => 'La Esquina del Sabor',
@@ -20,11 +20,16 @@ class ConfiguracionSeeder extends Seeder
             'logo_path' => 'images/logo.png',
 
             // Impresora
-            'impresora_activa' => '0',
             'impresora_nombre' => '',
+            'impresora_tipo' => 'ninguna',
+            'impresora_equipo' => '',
+            'impresora_puerto' => '',
+            'impresora_host' => '',
+            'impresora_puerto_red' => '9100',
+            'ancho_papel' => '58',
 
             // Regla de puntos
-            'regla_puntos' => '10',
+            'regla_puntos' => '1',
             'puntos_valor_usd' => '0.10',
 
             // Parámetros de precios
@@ -32,7 +37,7 @@ class ConfiguracionSeeder extends Seeder
         ];
 
         foreach ($configs as $clave => $valor) {
-            Configuracion::create(['clave' => $clave, 'valor' => $valor]);
+            Configuracion::updateOrCreate(['clave' => $clave], ['valor' => $valor]);
         }
     }
 }

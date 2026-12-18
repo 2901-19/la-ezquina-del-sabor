@@ -42,6 +42,21 @@ class RecetaCostoService
         }
     }
 
+    /**
+     * Recalcula todas las recetas y sus productos. Se usa al cambiar la tasa
+     * o los parámetros de precio para dejar costos/precios consistentes.
+     */
+    public function recalcularTodo(): void
+    {
+        $this->iniciar();
+
+        try {
+            Receta::query()->pluck('id')->each(fn ($id) => $this->recalcularCadena((int) $id));
+        } finally {
+            $this->finalizar();
+        }
+    }
+
     public function actualizarProductosDeReceta(int $recetaId): void
     {
         $receta = Receta::find($recetaId);
@@ -87,6 +102,8 @@ class RecetaCostoService
                     'precio_usd' => app(PrecioService::class)
                         ->calcularPrecioMargen((float) $receta->costo_total_usd, (float) $producto->margen_ganancia),
                 ]);
+
+                app(ComboService::class)->recalcularCombosConComponente($producto);
             });
     }
 

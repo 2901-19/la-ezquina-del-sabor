@@ -24,8 +24,8 @@ class ClienteSeeder extends Seeder
             ['nombre' => 'Patricia Ramos',    'telefono' => '0414-3332211', 'direccion_delivery' => 'Av. Norte, El Hatillo',          'puntos_acumulados' => 110],
         ];
 
-        foreach ($clientes as $c) {
-            Cliente::create($c);
+        foreach ($clientes as $cliente) {
+            Cliente::updateOrCreate(['telefono' => $cliente['telefono']], $cliente);
         }
     }
 }

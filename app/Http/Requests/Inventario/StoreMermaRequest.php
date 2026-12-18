@@ -8,7 +8,7 @@ class StoreMermaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_inventario');
+        return $this->user()->can('permiso', 'registrar_merma');
     }
 
     public function rules(): array

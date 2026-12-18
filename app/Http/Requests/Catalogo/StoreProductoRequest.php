@@ -9,14 +9,13 @@ class StoreProductoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('permiso', 'editar_catalogo');
+        return $this->user()->can('permiso', 'crear_catalogo');
     }
 
     public function rules(): array
     {
         return [
             'nombre' => ['required', 'string', 'max:255', Rule::unique('productos', 'nombre')],
-            'categoria_id' => 'required|integer|exists:categorias,id',
             'receta_id' => 'nullable|integer|exists:recetas,id',
             'indexar_costo_receta' => 'boolean',
             'tipo_precio' => 'required|in:margen,definido',

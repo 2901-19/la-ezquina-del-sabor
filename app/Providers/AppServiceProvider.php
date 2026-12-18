@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
-use App\Models\Configuracion;
 use App\Models\MateriaPrima;
 use App\Models\Receta;
 use App\Models\Usuario;
 use App\Observers\MateriaPrimaObserver;
 use App\Observers\RecetaObserver;
 use App\Services\ComandaService;
+use App\Services\ComboService;
 use App\Services\CreditoService;
 use App\Services\PrecioService;
 use App\Services\PuntosService;
@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PuntosService::class);
         $this->app->singleton(CreditoService::class);
         $this->app->singleton(ComandaService::class);
+        $this->app->singleton(ComboService::class);
         $this->app->singleton(ReporteService::class);
         $this->app->singleton(RecetaCostoService::class);
     }
@@ -49,28 +50,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->username ?? $request->ip());
         });
 
-        RateLimiter::for('api', function ($request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?? $request->ip());
-        });
-
-        RateLimiter::for('crear-comanda', function ($request) {
-            return Limit::perMinute(30)->by($request->user()?->id ?? $request->ip());
-        });
-
         RateLimiter::for('exportar', function ($request) {
             return Limit::perMinute(10)->by($request->user()?->id ?? $request->ip());
         });
 
-        RateLimiter::for('reportes', function ($request) {
-            return Limit::perMinute(20)->by($request->user()?->id ?? $request->ip());
-        });
-
-        RateLimiter::for('catalogo', function ($request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?? $request->ip());
-        });
-
         View::composer('layouts.partials.topbar', function ($view) {
-            $tasa = Configuracion::obtener('tasa_bcv', '818.00');
+            $tasa = app(TasaBcvService::class)->getTasaActual();
             $view->with('tasaBcv', $tasa);
         });
     }

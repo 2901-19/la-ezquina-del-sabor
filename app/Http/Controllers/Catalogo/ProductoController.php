@@ -5,35 +5,29 @@ namespace App\Http\Controllers\Catalogo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalogo\StoreProductoRequest;
 use App\Http\Requests\Catalogo\UpdateProductoRequest;
-use App\Models\Categoria;
-use App\Models\Configuracion;
 use App\Models\Producto;
 use App\Models\Receta;
+use App\Services\ComboService;
 use App\Services\PrecioService;
+use App\Services\TasaBcvService;
 use Illuminate\Http\Request;
 
 class ProductoController extends Controller
 {
     public function index(Request $request)
     {
-        $categorias = Categoria::where('activa', true)->orderBy('nombre')->get();
-        $recetas = Receta::orderBy('nombre')->get();
+        $recetas = Receta::withCount('recetaDetalles')->orderBy('nombre')->get();
 
-        return view('catalogo.productos', compact('categorias', 'recetas'));
+        return view('catalogo.productos', compact('recetas'));
     }
 
     public function data(Request $request)
     {
-        $productos = Producto::with('categoria', 'receta');
+        $productos = Producto::with('receta');
 
-        $tasaBcv = (float) Configuracion::obtener('tasa_bcv', 818);
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
 
         return datatables()->eloquent($productos)
-            ->filterColumn('categoria_id', function ($query, $keyword) {
-                $query->whereHas('categoria', function ($q) use ($keyword) {
-                    $q->where('nombre', 'ilike', "%{$keyword}%");
-                });
-            })
             ->filterColumn('activo', function ($query, $keyword) {
                 $query->where('activo', strtolower($keyword) === 'inactivo' ? false : true);
             })
@@ -66,7 +60,6 @@ class ProductoController extends Controller
         $precio = $this->calcularPrecio($request->tipo_precio, $request->precio_usd, $costo, $request->margen_ganancia);
 
         Producto::create([
-            'categoria_id' => $request->categoria_id,
             'receta_id' => $request->receta_id,
             'indexar_costo_receta' => $indexar,
             'nombre' => $request->nombre,
@@ -83,9 +76,9 @@ class ProductoController extends Controller
 
     public function show(Producto $producto)
     {
-        $producto->load('categoria', 'receta');
+        $producto->load('receta');
 
-        $tasaBcv = (float) Configuracion::obtener('tasa_bcv', 818);
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
         $producto->precio_bs = round($producto->precio_usd * $tasaBcv, 2);
 
         return response()->json(['success' => true, 'data' => $producto]);
@@ -98,7 +91,6 @@ class ProductoController extends Controller
         $precio = $this->calcularPrecio($request->tipo_precio, $request->precio_usd, $costo, $request->margen_ganancia);
 
         $producto->update([
-            'categoria_id' => $request->categoria_id,
             'receta_id' => $request->receta_id,
             'indexar_costo_receta' => $indexar,
             'nombre' => $request->nombre,
@@ -110,25 +102,20 @@ class ProductoController extends Controller
             'activo' => $request->boolean('activo'),
         ]);
 
+        // Si el producto es componente de algún combo, su precio cambia.
+        app(ComboService::class)->recalcularCombosConComponente($producto);
+
         return response()->json(['success' => true, 'message' => 'Producto actualizado exitosamente.']);
     }
 
     public function destroy(Producto $producto)
     {
-        $referencias = [];
-
-        if ($producto->comandaDetalles()->exists()) {
-            $referencias[] = 'comandas';
-        }
-
+        // El histórico de comandas se conserva con el borrado lógico, pero un
+        // producto que es componente de un combo no puede desaparecer.
         if ($producto->comboComponentes()->exists()) {
-            $referencias[] = 'combos';
-        }
-
-        if (! empty($referencias)) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se puede eliminar el producto porque está vinculado a '.implode(' y ', $referencias).'.',
+                'message' => 'No se puede eliminar el producto porque es componente de un combo.',
             ], 409);
         }
 

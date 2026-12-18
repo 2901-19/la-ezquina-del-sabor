@@ -10,6 +10,10 @@ class HistorialPuntoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (HistorialPunto::query()->exists()) {
+            return;
+        }
+
         $clientes = Cliente::all();
 
         $registros = [

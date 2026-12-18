@@ -6,8 +6,9 @@ import Swal from 'sweetalert2';
 window.jQuery = jQuery;
 window.$ = jQuery;
 window.Swal = Swal;
+window.bootstrap = bootstrap;
 
-var TASA_BCV = 818.00;
+var TASA_BCV = 0; // se toma del topbar (#tasaBcv) al cargar
 window.TASA_BCV = TASA_BCV;
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -21,11 +22,28 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+function renderActivo(valor) {
+    return valor
+        ? '<span class="badge-mov badge-activo">Activo</span>'
+        : '<span class="badge-mov badge-inactivo">Desactivado</span>';
+}
+window.renderActivo = renderActivo;
+
 function showToast(msg, tipo) {
-    var map = {success:'success', error:'error', info:'info'};
+    var map = {success:'success', error:'error', info:'info', warning:'warning'};
     Swal.fire({toast:true, position:'top-end', icon:map[tipo], title:msg, showConfirmButton:false, timer:3000});
 }
 window.showToast = showToast;
+
+
+// Bootstrap marca aria-hidden al ocultar el modal; si el foco sigue dentro,
+// Chrome bloquea el cambio y avisa. Se suelta el foco antes de ocultar.
+document.addEventListener('hide.bs.modal', function (event) {
+    var activo = document.activeElement;
+    if (activo && event.target.contains(activo) && typeof activo.blur === 'function') {
+        activo.blur();
+    }
+}, true);
 
 function openModal(modalId) { bootstrap.Modal.getOrCreateInstance(document.getElementById(modalId)).show(); }
 window.openModal = openModal;
@@ -141,6 +159,7 @@ function formatDate(iso) {
     return Y + '-' + M + '-' + D + ' | ' + h12 + ':' + m + ampm;
 }
 window.formatDate = formatDate;
+window.renderComanda = renderComanda;
 
 function toggleSidebar() {
     var sidebar = document.querySelector('.sidebar');
@@ -160,7 +179,7 @@ function initDataTable(tableId, url, columns, filters) {
     if (typeof $.fn.DataTable !== 'undefined' && $('#' + tableId).length > 0) {
         var table = $('#' + tableId).DataTable({
             processing: true, serverSide: true, ajax: url,
-            columns: columns, dom: '<"row mb-2"<"col-sm-6"l>>rt<"row dt-footer"<"col-sm-6"i><"col-sm-6 text-end"p>>', language: {
+            columns: columns, dom: 'rt<"dt-footer"<"dt-info"i><"dt-controls"lp>>', language: {
                 search: '', lengthMenu: 'Mostrar _MENU_ entradas',
                 info: 'Mostrando _START_ a _END_ de _TOTAL_',
                 infoEmpty: 'Sin resultados', infoFiltered: '(filtrado de _MAX_)',
@@ -189,7 +208,11 @@ function initDataTable(tableId, url, columns, filters) {
                 table.search(this.value).draw();
             });
         }
+
+        return table;
     }
+
+    return null;
 }
 window.initDataTable = initDataTable;
 
@@ -207,7 +230,12 @@ document.addEventListener('DOMContentLoaded', function() {
             form.reset();
             var methodField = form.querySelector('[name="_method"]');
             if (methodField) methodField.value = 'POST';
-            var storeAction = form.getAttribute('action').replace(/\/\d+$/, '');
+            var storeAction = form.getAttribute('action');
+
+            while (/\/\d+$/.test(storeAction)) {
+                storeAction = storeAction.replace(/\/\d+$/, '');
+            }
+
             form.setAttribute('action', storeAction);
             var title = form.querySelector('.modal-title');
             if (title && title.textContent.indexOf('Nuevo') === -1 && title.textContent.indexOf('Editar') !== -1) {
@@ -279,6 +307,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 var modal = form.closest('.modal');
                 if (modal) closeModal(modal.id);
 
+                // Un guardado que no pudo imprimir es una mitad de operación: el
+                // verde de "Éxito" no puede tapar un ticket que no llegó a cocina.
+                var impresion = body.data && body.data.impresion;
+                var aviso = impresion && impresion.estado !== 'impresa';
+
+                if (aviso) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Guardado con aviso',
+                        text: body.message || 'No se pudo imprimir.',
+                    }).then(function() { location.reload(); });
+
+                    return;
+                }
+
                 Swal.fire({ icon: 'success', title: '¡Éxito!', text: body.message || 'Operación exitosa', timer: 2000, showConfirmButton: false }).then(function() {
                     location.reload();
                 });
@@ -329,8 +372,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (!editForm) return;
 
-            var showUrl = editForm.getAttribute('action').replace(/\/store$/, '') + '/' + editId;
-            var updateUrl = editForm.getAttribute('action').replace(/\/store$/, '') + '/' + editId;
+            // El action del form cambia a .../<id> tras editar; se recorta ese sufijo
+            // (incluso si quedó acumulado) para no generar .../1/2 → 404.
+            var baseAction = editForm.getAttribute('action');
+
+            while (/\/(store|\d+)$/.test(baseAction)) {
+                baseAction = baseAction.replace(/\/(store|\d+)$/, '');
+            }
+            var showUrl = baseAction + '/' + editId;
+            var updateUrl = baseAction + '/' + editId;
 
             fetch(showUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function(r) { return r.json(); })
@@ -390,7 +440,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function renderComanda(c) {
     var num = String(c.numero_correlativo_diario).padStart(3, '0');
-    var estadoMap = { montar: { label: 'Montar', cls: 'bg-info' }, entrega: { label: 'Entrega', cls: 'bg-primary' }, cobrar: { label: 'Cobrar', cls: 'bg-warning text-dark' }, cerrada: { label: 'Cerrada', cls: 'bg-secondary' } };
+    var estadoMap = { montar: { label: 'Montar', cls: 'bg-info' }, entrega: { label: 'Entrega', cls: 'bg-primary' }, cobrar: { label: 'Cobrar', cls: 'bg-warning text-dark' }, cerrada: { label: 'Cerrada', cls: 'bg-secondary' }, anulada: { label: 'Anulada', cls: 'bg-danger' } };
     var est = estadoMap[c.estado_comanda] || { label: c.estado_comanda, cls: 'bg-secondary' };
     var cliente = (c.cliente && c.cliente.nombre) ? c.cliente.nombre : (c.nombre_cliente_temporal || 'Sin cliente');
     var telefono = (c.cliente && c.cliente.telefono) ? c.cliente.telefono : (c.telefono_delivery || '—');
@@ -399,8 +449,8 @@ function renderComanda(c) {
     var notas = c.notas_generales || '';
 
     var items = '';
-    if (c.comandaDetalles && c.comandaDetalles.length) {
-        c.comandaDetalles.forEach(function(d, i) {
+    if (c.comanda_detalles && c.comanda_detalles.length) {
+        c.comanda_detalles.forEach(function(d, i) {
             var sub = (d.cantidad * d.precio_unitario_usd).toFixed(2);
             var tipoMap = { comer_aqui: 'Aquí', llevar: 'Llevar', delivery: 'Delivery' };
             var tipo = tipoMap[d.tipo_entrega] || d.tipo_entrega;
@@ -456,3 +506,27 @@ function renderComanda(c) {
     document.getElementById('verComandaTitle').textContent = 'Comanda #' + num + ' · ' + est.label;
     document.getElementById('verComandaBody').innerHTML = html;
 }
+
+// Reset central de formularios al abrir un modal desde el botón "Nuevo …".
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.ajax-form').forEach(function (form) {
+        form.setAttribute('data-store-action', form.getAttribute('action') || '');
+        var title = form.querySelector('.modal-title');
+        if (title) form.setAttribute('data-titulo-nuevo', title.textContent.trim());
+    });
+
+    document.querySelectorAll('[data-bs-toggle="modal"]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var target = document.querySelector(this.getAttribute('data-bs-target'));
+            if (!target) return;
+            var form = target.querySelector('.ajax-form');
+            if (!form) return;
+            form.reset();
+            var storeAction = form.getAttribute('data-store-action');
+            if (storeAction) form.setAttribute('action', storeAction);
+            var title = form.querySelector('.modal-title');
+            var tituloNuevo = form.getAttribute('data-titulo-nuevo');
+            if (title && tituloNuevo) title.textContent = tituloNuevo;
+        });
+    });
+});

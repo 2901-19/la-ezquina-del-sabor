@@ -3,28 +3,26 @@
 namespace App\Services;
 
 use App\Models\Configuracion;
-use Illuminate\Support\Facades\Http;
 
 class TasaBcvService
 {
+    /**
+     * Tasa vigente: la configurada por el negocio o, si no existe, el único
+     * fallback declarado en config/negocio.php.
+     */
     public function getTasaActual(): float
     {
         $tasaDb = Configuracion::obtener('tasa_bcv');
-        if ($tasaDb && is_numeric($tasaDb)) {
+
+        if (is_numeric($tasaDb) && (float) $tasaDb > 0) {
             return (float) $tasaDb;
         }
 
-        try {
-            $response = Http::timeout(10)->get('https://api.dolserasa.com/v1/dollar/latest');
-
-            return $response->json()['data']['price'] ?? 818.00;
-        } catch (\Exception $e) {
-            return 818.00;
-        }
+        return (float) config('negocio.tasa_bcv_fallback');
     }
 
-    public function calcularBs(float $usd, float $tasa): float
+    public function calcularBs(float $usd, ?float $tasa = null): float
     {
-        return $usd * $tasa;
+        return $usd * ($tasa ?? $this->getTasaActual());
     }
 }

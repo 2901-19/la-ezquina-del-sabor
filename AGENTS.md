@@ -95,11 +95,13 @@ estados de comanda, pagos/créditos y cierre de jornada.
 ## 6. Flujo de trabajo por fases (agentes)
 
 - Se ejecuta **una fase/bloque del `plan_desarrollo.md` a la vez**.
-- Al cerrar cada fase (o bloque con checkpoint acordado):
-  1. pint + tests + build,
-  2. resumen de lo hecho, archivos tocados y tareas del plan cubiertas,
-  3. lista de pendientes/deuda detectada,
-  4. **detenerse y esperar autorización explícita** antes de continuar.
+- Mientras haya un objetivo (goal) activo, el agente avanza **sin auditoría por
+  bloque**: al cerrar cada bloque ejecuta pint + tests + build, commitea y sigue
+  con el siguiente sin detenerse.
+- La revisión del usuario se hace **al final del goal** (o cuando él la pida
+  explícitamente). Si pide revisar un bloque, se frena en ese punto.
+- Al cerrar cada bloque: 1) pint + tests + build, 2) commit atómico con
+  Conventional Commits, 3) anotar pendientes/deuda en el reporte del goal.
 - No ampliar alcance: si aparece trabajo fuera de la fase, anotarlo y proponerlo.
 - Si el plan cambia (p. ej. rediseño del POS), documentar la decisión en este
   archivo o en el PR antes de implementar.

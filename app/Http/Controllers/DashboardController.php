@@ -4,7 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Cliente;
 use App\Models\Comanda;
-use App\Models\Configuracion;
+use App\Services\StockService;
+use App\Services\TasaBcvService;
 
 class DashboardController extends Controller
 {
@@ -12,23 +13,24 @@ class DashboardController extends Controller
     {
         $hoy = now()->startOfDay();
 
-        $ventasHoy = Comanda::whereDate('created_at', '>=', $hoy)
-            ->where('estado_comanda', '!=', 'cancelada')
+        $ventasHoy = Comanda::whereDate('fecha_creacion', '>=', $hoy)
+            ->where('estado_comanda', 'cerrada')
             ->sum('total_usd');
 
-        $pedidosHoy = Comanda::whereDate('created_at', '>=', $hoy)
-            ->where('estado_comanda', '!=', 'cancelada')
+        $pedidosHoy = Comanda::whereDate('fecha_creacion', '>=', $hoy)
+            ->where('estado_comanda', '!=', 'anulada')
             ->count();
 
-        $comandasActivas = Comanda::whereNotIn('estado_comanda', ['cerrada', 'cancelada'])
+        $comandasActivas = Comanda::whereNotIn('estado_comanda', ['cerrada', 'anulada'])
             ->with('cliente', 'usuario', 'comandaDetalles')
             ->latest()
             ->get();
 
         $totalClientes = Cliente::count();
 
-        $tasaBcv = Configuracion::obtener('tasa_bcv', '818.00');
+        $tasaBcv = app(TasaBcvService::class)->getTasaActual();
+        $alertasStock = app(StockService::class)->alertas();
 
-        return view('dashboard', compact('ventasHoy', 'pedidosHoy', 'comandasActivas', 'totalClientes', 'tasaBcv'));
+        return view('dashboard', compact('ventasHoy', 'pedidosHoy', 'comandasActivas', 'totalClientes', 'tasaBcv', 'alertasStock'));
     }
 }

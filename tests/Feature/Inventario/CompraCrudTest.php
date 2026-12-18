@@ -10,6 +10,7 @@ use App\Models\Receta;
 use App\Models\RecetaDetalle;
 use App\Models\Role;
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,7 +27,8 @@ class CompraCrudTest extends TestCase
         $role = Role::create(['nombre' => 'Admin', 'descripcion' => 'Admin']);
         $permisoVer = Permiso::create(['codigo' => 'ver_inventario', 'descripcion' => 'Ver inventario']);
         $permisoEditar = Permiso::create(['codigo' => 'editar_inventario', 'descripcion' => 'Gestionar inventario']);
-        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id]);
+        $permisoComprar = Permiso::create(['codigo' => 'comprar', 'descripcion' => 'Registrar compras']);
+        $role->permisos()->sync([$permisoVer->id, $permisoEditar->id, $permisoComprar->id]);
 
         $this->user = Usuario::create([
             'rol_id' => $role->id,
@@ -56,14 +58,14 @@ class CompraCrudTest extends TestCase
             'materia_prima_id' => $mp->id,
             'cantidad' => 5,
             'costo_unitario_usd' => 2.5,
-            'notas' => 'Proveedor X',
+            'nota' => 'Proveedor X',
         ]);
 
         $response->assertStatus(200)
             ->assertJson(['success' => true]);
 
         $this->assertDatabaseHas('materias_primas', ['id' => $mp->id, 'stock_actual' => 15, 'costo_unitario_usd' => 2.5]);
-        $this->assertDatabaseHas('compras', ['total' => 12.5]);
+        $this->assertDatabaseHas('compras', ['total' => 12.5, 'nota' => 'Proveedor X']);
         $this->assertDatabaseHas('compra_detalles', ['materia_prima_id' => $mp->id, 'cantidad' => 5, 'costo_total' => 12.5]);
         $this->assertDatabaseHas('movimientos_inventario', ['materia_prima_id' => $mp->id, 'tipo_movimiento' => 'entrada', 'cantidad_movimiento' => 5]);
     }
@@ -106,7 +108,7 @@ class CompraCrudTest extends TestCase
     {
         $mp = $this->crearMateriaPrima();
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
         CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
         $response = $this->actingAs($this->user)->getJson('/inventario/compras/'.$compra->id);
@@ -131,7 +133,7 @@ class CompraCrudTest extends TestCase
     {
         $mp = $this->crearMateriaPrima();
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
         CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
 
         $response = $this->actingAs($this->user)->getJson('/inventario/compras/data');
@@ -141,15 +143,15 @@ class CompraCrudTest extends TestCase
             ->assertJsonFragment(['materia_prima' => 'Harina']);
     }
 
-    public function test_eliminar_compra_borra_detalles(): void
+    public function test_las_compras_no_usan_borrado_logico(): void
     {
-        $mp = $this->crearMateriaPrima();
+        $this->assertNotContains(
+            SoftDeletes::class,
+            class_uses_recursive(Compra::class)
+        );
 
-        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'referencia' => null]);
-        CompraDetalle::create(['compra_id' => $compra->id, 'materia_prima_id' => $mp->id, 'cantidad' => 2, 'costo_unitario' => 2.5, 'costo_total' => 5.0]);
+        $compra = Compra::create(['fecha_compra' => now(), 'total' => 5.0, 'nota' => null]);
 
-        $compra->delete();
-
-        $this->assertDatabaseMissing('compra_detalles', ['compra_id' => $compra->id]);
+        $this->assertDatabaseHas('compras', ['id' => $compra->id, 'deleted_at' => null]);
     }
 }

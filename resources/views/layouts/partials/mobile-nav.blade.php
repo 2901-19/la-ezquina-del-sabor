@@ -33,4 +33,10 @@
         <span>Reportes</span>
     </a>
     @endcan
+    @can('permiso', 'gestionar_permisos')
+    <a href="{{ route('sistema.permisos.index') }}" class="nav-item" data-module="permisos">
+        <i class="bi bi-shield-lock"></i>
+        <span>Permisos</span>
+    </a>
+    @endcan
 </nav>

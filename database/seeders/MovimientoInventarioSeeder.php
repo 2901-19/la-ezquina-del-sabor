@@ -11,6 +11,10 @@ class MovimientoInventarioSeeder extends Seeder
 {
     public function run(): void
     {
+        if (MovimientoInventario::query()->exists()) {
+            return;
+        }
+
         $compras = Compra::all();
         $comandasCerradas = Comanda::where('estado_comanda', 'cerrada')->get()->take(5);
 

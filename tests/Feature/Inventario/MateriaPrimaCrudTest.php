@@ -109,7 +109,7 @@ class MateriaPrimaCrudTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJson(['success' => true]);
-        $this->assertDatabaseMissing('materias_primas', ['id' => $mp->id]);
+        $this->assertSoftDeleted('materias_primas', ['id' => $mp->id]);
     }
 
     public function test_data_incluye_estado_stock(): void

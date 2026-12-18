@@ -1,29 +1,16 @@
 @extends('layouts.app')
 @section('title', 'Productos - Catálogo')
+@section('page_title', 'Catálogo de productos')
+@section('page_actions')
+<a href="{{ route('catalogo.combos.index') }}" class="btn-ghost-brand"><i class="bi bi-collection"></i> Combos</a>
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalProducto"><i class="bi bi-plus-lg"></i> Nuevo producto</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Módulo catálogo · Lista de productos</p>
-        <h1 class="page-title">Catálogo de productos</h1>
-        <p class="page-sub">Menú completo: precios en USD y Bs, estado y receta vinculada.</p>
-    </div>
-    <div class="head-actions">
-        <a href="{{ route('catalogo.combos.index') }}" class="btn-ghost-brand"><i class="bi bi-collection"></i> Combos</a>
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalProducto"><i class="bi bi-plus-lg"></i> Nuevo producto</button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar producto…" class="input-brand" aria-label="Buscar producto" />
     </div>
     <div class="filter-selects">
-        <select id="filtroCat" class="select-brand" aria-label="Filtrar por categoría">
-            <option value="">Todas las categorías</option>
-            @foreach($categorias as $cat)
-            <option value="{{ $cat->nombre }}">{{ $cat->nombre }}</option>
-            @endforeach
-        </select>
         <select id="filtroEstado" class="select-brand" aria-label="Filtrar por estado">
             <option value="">Todos los estados</option>
             <option value="Activo">Activo</option>
@@ -38,7 +25,6 @@
         <thead>
             <tr>
                 <th>Producto</th>
-                <th>Categoría</th>
                 <th>Tipo de precio</th>
                 <th class="col-num">Precio USD</th>
                 <th class="col-num">Precio Bs</th>
@@ -71,15 +57,6 @@
                                     <div class="field">
                                         <label class="label">Nombre <span class="req">*</span></label>
                                         <input type="text" name="nombre" id="fNombre" class="input-brand" placeholder="Ej. Hamburguesa Esquina" required pattern="[A-Za-záéíóúñÁÉÍÓÚÑ\s\-\.]+" minlength="2" maxlength="255">
-                                    </div>
-                                    <div class="field">
-                                        <label class="label">Categoría <span class="req">*</span></label>
-                                        <select name="categoria_id" id="fCategoria" class="select-brand" required>
-                                            <option value="">Selecciona categoría</option>
-                                            @foreach($categorias as $cat)
-                                            <option value="{{ $cat->id }}">{{ $cat->nombre }}</option>
-                                            @endforeach
-                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -146,9 +123,13 @@
                                         <select name="receta_id" id="fReceta" class="select-brand">
                                             <option value="">Sin receta vinculada</option>
                                             @foreach($recetas as $r)
-                                            <option value="{{ $r->id }}" data-costo="{{ $r->costo_total_usd }}">{{ $r->nombre }}</option>
+                                            <option value="{{ $r->id }}" data-costo="{{ $r->costo_total_usd }}" data-ingredientes="{{ $r->receta_detalles_count }}">{{ $r->nombre }}</option>
                                             @endforeach
                                         </select>
+                                        <p class="alerta-receta" id="avisoRecetaVacia" style="display:none;">
+                                            <i class="bi bi-exclamation-triangle"></i>
+                                            Esta receta no tiene ingredientes: el costo será $0,00 hasta que la completes.
+                                        </p>
                                     </div>
                                     <div class="field">
                                         <div class="switch-row">
@@ -234,6 +215,11 @@ function actualizarVinculoReceta() {
         chk.checked = true;
     }
     setCostoReceta(chk.checked);
+
+    var opcion = select.options[select.selectedIndex];
+    var sinIngredientes = opcion && opcion.getAttribute('data-ingredientes') === '0';
+    var aviso = document.getElementById('avisoRecetaVacia');
+    if (aviso) aviso.style.display = sinIngredientes ? 'flex' : 'none';
 }
 
 function setCostoReceta(usarReceta) {
@@ -262,11 +248,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     initDataTable('tablaProductos', '{{ route("catalogo.productos.data") }}', [
-        {data:'nombre',name:'nombre'},{data:'categoria.nombre',name:'categoria_id'},
+        {data:'nombre',name:'nombre'},
         {data:'tipo_precio',name:'tipo_precio'},{data:'precio_usd',name:'precio_usd'},
-        {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},{data:'activo',name:'activo',searchable:false},
+        {data:'precio_bs',name:'precio_bs',orderable:false,searchable:false},{data:'activo',name:'activo',searchable:false,render:function(d){return renderActivo(d);}},
         {data:'acciones',name:'acciones',orderable:false,searchable:false}
-    ], { '#filtroCat': 1, '#filtroEstado': 5 });
+    ], { '#filtroEstado': 4 });
 
     document.addEventListener('click', function(e) {
         var verBtn = e.target.closest('[data-act="ver-producto"]');
@@ -284,7 +270,6 @@ document.addEventListener('DOMContentLoaded', function() {
             var activo = p.activo ? '<span class="badge-mov badge-entrada">Activo</span>' : '<span class="badge-mov badge-merma">Inactivo</span>';
             var html = '<div class="row g-3">';
             html += '<div class="col-md-12"><div class="text-muted" style="font-size:12px">Nombre</div><div class="fw-bold fs-5">'+(p.nombre || '—')+'</div></div>';
-            html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Categoría</div><div class="fw-bold">'+(p.categoria ? p.categoria.nombre : '—')+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Receta vinculada</div><div class="fw-bold">'+receta+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Tipo de precio</div><div class="fw-bold">'+tipo+'</div></div>';
             html += '<div class="col-md-6"><div class="text-muted" style="font-size:12px">Estado</div><div>'+activo+'</div></div>';

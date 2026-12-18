@@ -1,17 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Recetas - Catálogo')
+@section('page_title', 'Recetas')
+@section('page_actions')
+<button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalReceta"><i class="bi bi-plus-lg"></i> Nueva receta</button>
+@endsection
 @section('content')
-<div class="page-head">
-    <div>
-        <p class="page-eyebrow">Catálogo</p>
-        <h1 class="page-title">Recetas</h1>
-        <p class="page-sub">Gestiona las recetas y sus ingredientes</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn-primary-brand" data-bs-toggle="modal" data-bs-target="#modalReceta"><i class="bi bi-plus-lg"></i> Nueva receta</button>
-    </div>
-</div>
-
 <div class="filter-card">
     <div class="search-box">
         <input type="text" id="buscar" placeholder="Buscar receta…" class="input-brand" aria-label="Buscar receta" />

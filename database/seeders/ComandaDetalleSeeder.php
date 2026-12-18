@@ -11,6 +11,10 @@ class ComandaDetalleSeeder extends Seeder
 {
     public function run(): void
     {
+        if (ComandaDetalle::query()->exists()) {
+            return;
+        }
+
         $productos = Producto::where('activo', true)->get();
         $comandas = Comanda::all();
 
