@@ -23,7 +23,6 @@ class ConfiguracionController extends Controller
             'nombre_negocio' => 'required|string|max:255',
             'telefono_negocio' => 'nullable|string|max:50',
             'direccion_negocio' => 'nullable|string|max:255',
-            'logo_path' => 'nullable|string|max:255',
             'impresora_nombre' => 'nullable|string|max:100',
             'impresora_puerto' => 'nullable|string|max:30',
             'impresora_tipo' => 'sometimes|in:ninguna,compartida,red,serie',

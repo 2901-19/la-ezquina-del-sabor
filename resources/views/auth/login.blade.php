@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
-    <title>Iniciar sesión — La Esquina del Sabor</title>
+    <title>Iniciar sesión — {{ $negocio['nombre'] ?? 'La Esquina del Sabor' }}</title>
     @vite('resources/css/app.css')
 </head>
 <body class="login-page">
     <main class="login-shell">
-        <section class="login-brand" aria-label="La Esquina del Sabor">
+        <section class="login-brand" aria-label="{{ $negocio['nombre'] ?? 'La Esquina del Sabor' }}">
             <div class="login-brand-top">
                 <span class="login-logo" aria-hidden="true"><i class="bi bi-shop"></i></span>
                 <span class="login-eyebrow">Sistema de gestión</span>
             </div>
 
             <div class="login-brand-copy">
-                <h1 class="login-title">La Esquina<br><span>del Sabor</span></h1>
+                <h1 class="login-title">{{ $negocio['nombre'] ?? 'La Esquina del Sabor' }}</h1>
                 <p class="login-tagline">Calor, orden y sabor: la cocina que nunca se detiene.</p>
             </div>
 

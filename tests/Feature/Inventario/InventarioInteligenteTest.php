@@ -133,7 +133,6 @@ class InventarioInteligenteTest extends TestCase
             'nombre_negocio' => 'La Esquina del Sabor',
             'telefono_negocio' => '0412',
             'direccion_negocio' => 'Calle',
-            'logo_path' => null,
             'impresora_nombre' => '',
             'regla_puntos' => 10,
             'puntos_valor_usd' => 0.1,

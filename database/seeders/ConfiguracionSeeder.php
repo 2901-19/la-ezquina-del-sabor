@@ -17,7 +17,6 @@ class ConfiguracionSeeder extends Seeder
             'nombre_negocio' => 'La Esquina del Sabor',
             'telefono_negocio' => '0412-1234567',
             'direccion_negocio' => 'Av. Principal, Caracas',
-            'logo_path' => 'images/logo.png',
 
             // Impresora
             'impresora_nombre' => '',

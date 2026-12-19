@@ -7,6 +7,7 @@ use App\Models\Permiso;
 use App\Models\Producto;
 use App\Models\Role;
 use App\Models\Usuario;
+use App\Reports\PdfReporte;
 use App\Services\PrecioService;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -85,6 +86,7 @@ class ConfiguracionTest extends TestCase
 
         $this->assertStringContainsString('La Esquina del Sabor', $texto);
         $this->assertStringContainsString('0424-1234567', $texto);
+        $this->assertStringContainsString('Av. Principal', $texto);
         $this->assertStringContainsString('EPSON TM-T20', $texto);
         $this->assertStringContainsString('PRUEBA DE IMPRESION', $texto);
 
@@ -108,7 +110,6 @@ class ConfiguracionTest extends TestCase
             'nombre_negocio' => 'La Esquina del Sabor',
             'telefono_negocio' => '0424-1234567',
             'direccion_negocio' => 'Av. Principal',
-            'logo_path' => '',
             'impresora_nombre' => 'EPSON TM-T20',
             'regla_puntos' => 1,
             'puntos_valor_usd' => 0.1,
@@ -125,7 +126,7 @@ class ConfiguracionTest extends TestCase
         $html = $this->actingAs($this->user)->get('/sistema/configuracion')->assertStatus(200)->getContent();
 
         $campos = [
-            'tasa_bcv', 'nombre_negocio', 'telefono_negocio', 'direccion_negocio', 'logo_path',
+            'tasa_bcv', 'nombre_negocio', 'telefono_negocio', 'direccion_negocio',
             'impresora_tipo', 'impresora_nombre', 'impresora_equipo', 'impresora_puerto',
             'impresora_host', 'impresora_puerto_red', 'ancho_papel',
             'regla_puntos', 'puntos_valor_usd', 'margen_default',
@@ -138,6 +139,38 @@ class ConfiguracionTest extends TestCase
                 "el formulario no envía {$campo}: Guardar configuración daría 422"
             );
         }
+    }
+
+    public function test_los_datos_del_negocio_se_reflejan_en_la_interfaz_y_los_tickets(): void
+    {
+        Configuracion::guardar('nombre_negocio', 'Sabor del Centro');
+        Configuracion::guardar('telefono_negocio', '0414-1112233');
+        Configuracion::guardar('direccion_negocio', 'Calle 5, Yaracuy');
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Sabor del Centro');
+
+        $this->actingAs($this->user)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Sabor del Centro');
+
+        $texto = app(TicketService::class)->textoPrueba();
+        $this->assertStringContainsString('Sabor del Centro', $texto);
+        $this->assertStringContainsString('Telf: 0414-1112233', $texto);
+        $this->assertStringContainsString('Calle 5, Yaracuy', $texto);
+
+        $pdf = new PdfReporte('Ventas', ['Producto'], [['Hamburguesa']]);
+        $pdf->SetCompression(false);
+        $this->assertStringContainsString('Sabor del Centro', $pdf->generar());
+    }
+
+    public function test_el_formulario_de_ajustes_no_expone_el_campo_logo(): void
+    {
+        $html = $this->actingAs($this->user)->get('/sistema/configuracion')->assertStatus(200)->getContent();
+
+        $this->assertStringNotContainsString('name="logo_path"', $html);
     }
 
     public function test_guardar_el_canal_de_impresion_desde_la_pantalla(): void

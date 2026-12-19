@@ -168,6 +168,7 @@ class TicketTest extends TestCase
         $respuesta->assertStatus(200)
             ->assertSee('La Esquina del Sabor')
             ->assertSee('Av. Principal, Yaracuy')
+            ->assertSee('0412-1234567')
             ->assertSee('TOTAL Bs');
 
         $html = $respuesta->getContent();

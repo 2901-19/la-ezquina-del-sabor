@@ -21,10 +21,6 @@
                 <label class="form-label-brand">Dirección</label>
                 <input type="text" name="direccion_negocio" class="form-control input-brand" value="{{ $configs['direccion_negocio'] ?? '' }}">
             </div>
-            <div style="margin-bottom:16px;">
-                <label class="form-label-brand">Ruta del logo</label>
-                <input type="text" name="logo_path" class="form-control input-brand" value="{{ $configs['logo_path'] ?? '' }}">
-            </div>
         </div>
     </div>
 
