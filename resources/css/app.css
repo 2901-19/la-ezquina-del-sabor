@@ -1195,24 +1195,24 @@ table.dataTable thead th.sorting { cursor: default; }
   .login-card { padding: 28px 24px; }
 }
 
-/* Acción compacta de tasa: campo y botón en una sola fila */
-.config-tasa-row {
+/* Acción compacta en línea: campo y botón en una sola fila */
+.config-inline-row {
   display: flex;
   align-items: flex-end;
   gap: 12px;
 }
 
-.config-tasa-field {
+.config-inline-field {
   flex: 1;
   min-width: 0;
 }
 
-.config-tasa-row .input-brand,
-.config-tasa-row .btn-primary-brand {
+.config-inline-row .input-brand,
+.config-inline-row .btn-primary-brand {
   height: 44px;
 }
 
-.config-tasa-row .btn-primary-brand {
+.config-inline-row .btn-primary-brand {
   flex: 0 0 auto;
   justify-content: center;
   padding: 0 18px;
@@ -1220,6 +1220,6 @@ table.dataTable thead th.sorting { cursor: default; }
 }
 
 @media (max-width: 480px) {
-  .config-tasa-row { align-items: stretch; flex-direction: column; }
-  .config-tasa-row .btn-primary-brand { width: 100%; }
+  .config-inline-row { align-items: stretch; flex-direction: column; }
+  .config-inline-row .btn-primary-brand { width: 100%; }
 }

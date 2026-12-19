@@ -34,8 +34,8 @@
         <div class="panel" id="tasa">
             <div class="panel-head"><div class="panel-title">Tasa de cambio</div></div>
             <div class="panel-body">
-                <div class="config-tasa-row">
-                    <div class="config-tasa-field">
+                <div class="config-inline-row">
+                    <div class="config-inline-field">
                         <label class="form-label-brand" for="tasa_bcv">Tasa BCV (Bs/USD) <span style="color:var(--danger)">*</span></label>
                         <input type="number" id="tasa_bcv" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? config('negocio.tasa_bcv_fallback') }}" step="0.01" min="0" required>
                     </div>
@@ -144,13 +144,15 @@
         <div class="panel">
             <div class="panel-head"><div class="panel-title">Parámetros de precios</div></div>
             <div class="panel-body">
-                <div style="margin-bottom:16px;">
-                    <label class="form-label-brand" for="margen_default">Margen de ganancia default (%) <span style="color:var(--danger)">*</span></label>
-                    <input type="number" id="margen_default" name="margen_default" class="form-control input-brand"
-                        value="{{ isset($configs['params_precios']) ? json_decode($configs['params_precios'], true)['margen_default'] ?? 30 : 30 }}"
-                        min="0" max="100" step="0.01" required>
+                <div class="config-inline-row">
+                    <div class="config-inline-field">
+                        <label class="form-label-brand" for="margen_default">Margen de ganancia default (%) <span style="color:var(--danger)">*</span></label>
+                        <input type="number" id="margen_default" name="margen_default" class="form-control input-brand"
+                            value="{{ isset($configs['params_precios']) ? json_decode($configs['params_precios'], true)['margen_default'] ?? 30 : 30 }}"
+                            min="0" max="100" step="0.01" required>
+                    </div>
+                    <button type="submit" class="btn-primary-brand">Guardar</button>
                 </div>
-                <button type="submit" class="btn-primary-brand">Guardar precios</button>
             </div>
         </div>
     </form>
