@@ -97,8 +97,8 @@ class TicketVentaBolivaresTest extends TestCase
         $respuesta = $this->postJson('/comandas', [
             'nombre_cliente_temporal' => 'María Pérez',
             'lineas' => [
-                ['producto_id' => $this->arepa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
-                ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $this->arepa->id, 'cantidad' => 2],
+                ['producto_id' => $this->refresco->id, 'cantidad' => 1],
             ],
         ])->assertStatus(200)->json();
 

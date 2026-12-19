@@ -89,7 +89,7 @@ class ComandaFlujoTest extends TestCase
         $response = $this->actingAs($this->user)->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Mesa 1',
             'lineas' => [
-                ['producto_id' => $this->hamburguesa->id, 'cantidad' => $cantidad, 'tipo_entrega' => 'comer_aqui'],
+                ['producto_id' => $this->hamburguesa->id, 'cantidad' => $cantidad],
             ],
         ]);
 
@@ -226,7 +226,6 @@ class ComandaFlujoTest extends TestCase
             'producto_id' => $producto->id,
             'cantidad' => 1,
             'precio_unitario_usd' => 7,
-            'tipo_entrega' => 'comer_aqui',
             'entregado' => false,
         ]);
 

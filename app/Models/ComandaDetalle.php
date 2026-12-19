@@ -8,7 +8,7 @@ class ComandaDetalle extends Model
 {
     protected $table = 'comanda_detalles';
 
-    protected $fillable = ['comanda_id', 'producto_id', 'cantidad', 'precio_unitario_usd', 'tipo_entrega', 'entregado', 'fecha_entrega', 'nota_producto'];
+    protected $fillable = ['comanda_id', 'producto_id', 'cantidad', 'precio_unitario_usd', 'entregado', 'fecha_entrega', 'nota_producto'];
 
     protected $casts = ['entregado' => 'boolean', 'fecha_entrega' => 'datetime'];
 

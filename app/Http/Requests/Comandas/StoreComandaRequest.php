@@ -18,11 +18,11 @@ class StoreComandaRequest extends FormRequest
             'cliente_id' => 'nullable|integer|exists:clientes,id',
             'nombre_cliente_temporal' => 'nullable|string|max:255',
             'telefono_delivery' => 'nullable|string|max:20',
+            'es_delivery' => 'sometimes|boolean',
             'notas_generales' => 'nullable|string|max:500',
             'lineas' => 'required|array|min:1',
             'lineas.*.producto_id' => 'required|integer|exists:productos,id',
             'lineas.*.cantidad' => 'required|integer|min:1|max:99',
-            'lineas.*.tipo_entrega' => 'required|in:comer_aqui,llevar,delivery',
             'lineas.*.nota' => 'nullable|string|max:255',
         ];
     }
@@ -39,13 +39,10 @@ class StoreComandaRequest extends FormRequest
                 );
             }
 
-            $hayDelivery = collect($this->input('lineas', []))
-                ->contains(fn ($linea) => ($linea['tipo_entrega'] ?? null) === 'delivery');
-
-            if ($hayDelivery && ! $this->filled('telefono_delivery')) {
+            if ($this->boolean('es_delivery') && ! $this->filled('telefono_delivery')) {
                 $validator->errors()->add(
                     'telefono_delivery',
-                    'El teléfono es obligatorio cuando hay productos para delivery.'
+                    'El teléfono es obligatorio cuando la comanda es delivery.'
                 );
             }
         });
@@ -60,8 +57,6 @@ class StoreComandaRequest extends FormRequest
             'lineas.*.producto_id.exists' => 'El producto seleccionado no existe.',
             'lineas.*.cantidad.required' => 'Indica la cantidad de cada producto.',
             'lineas.*.cantidad.min' => 'La cantidad mínima es 1.',
-            'lineas.*.tipo_entrega.required' => 'Indica el tipo de entrega de cada producto.',
-            'lineas.*.tipo_entrega.in' => 'El tipo de entrega debe ser comer aquí, llevar o delivery.',
         ];
     }
 }

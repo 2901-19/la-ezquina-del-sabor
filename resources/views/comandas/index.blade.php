@@ -94,14 +94,16 @@
                        placeholder="Ej. Mesa 3 / Pedro">
             </div>
 
-            <div class="field" x-show="clienteId">
-                <label class="label">Teléfono delivery</label>
-                <input type="tel" class="input-brand" maxlength="20" x-model="telefono">
+            <div class="field">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="posEsDelivery" x-model="esDelivery">
+                    <label class="form-check-label" for="posEsDelivery">Delivery</label>
+                </div>
             </div>
 
-            <div class="field" x-show="!clienteId && hayDelivery">
-                <label class="label">Teléfono delivery <span class="req">*</span></label>
-                <input type="tel" class="input-brand" maxlength="20" x-model="telefono">
+            <div class="field" x-show="esDelivery">
+                <label class="label" for="posTelefonoDelivery">Teléfono delivery <span class="req">*</span></label>
+                <input type="tel" id="posTelefonoDelivery" class="input-brand" maxlength="20" x-model="telefono" :required="esDelivery">
             </div>
 
             <div class="pos-cart-items">
@@ -125,20 +127,13 @@
                                 </button>
                             </div>
 
-                            <select class="select-brand select-sm" x-model="linea.tipo_entrega"
-                                    aria-label="Tipo de entrega">
-                                <option value="comer_aqui">Comer aquí</option>
-                                <option value="llevar">Llevar</option>
-                                <option value="delivery">Delivery</option>
-                            </select>
-
                             <button type="button" class="icon-btn del" @click="quitar(indice)" title="Quitar">
                                 <i class="bi bi-trash3"></i>
                             </button>
                         </div>
 
                         <input type="text" class="input-brand input-sm" maxlength="255" x-model="linea.nota"
-                               placeholder="Nota: sin cebolla…" aria-label="Nota del producto">
+                               aria-label="Nota del producto">
                     </div>
                 </template>
 
@@ -175,7 +170,7 @@
             </button>
 
             <p class="help-text" x-show="carrito.length > 0 && !puedeGuardar">
-                Indica el cliente<span x-show="hayDelivery"> y el teléfono de delivery</span> para continuar.
+                Indica el cliente<span x-show="esDelivery"> y el teléfono de delivery</span> para continuar.
             </p>
         </div>
     </aside>

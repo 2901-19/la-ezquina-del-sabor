@@ -185,7 +185,6 @@ class FidelizacionTest extends TestCase
             'cantidad' => 1,
             'precio_unitario_usd' => 10,
             'subtotal_usd' => 10,
-            'tipo_entrega' => 'llevar',
             'entregado' => true,
         ]);
 

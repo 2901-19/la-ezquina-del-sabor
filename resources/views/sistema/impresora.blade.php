@@ -40,8 +40,8 @@
             </button>
         </div>
     </div>
-    <div class="panel-body">
-        @if (! $canal['operativo'])
+    @if (! $canal['operativo'])
+        <div class="panel-body">
             <div class="impresora-aviso">
                 <i class="bi bi-plug"></i>
                 <div>
@@ -50,16 +50,8 @@
                     <a href="{{ route('sistema.configuracion') }}#impresora">Configurar impresora</a>.
                 </div>
             </div>
-        @else
-            <div class="impresora-aviso ok">
-                <i class="bi bi-check-circle"></i>
-                <div>
-                    Los tickets se envían a <strong>{{ $canal['descripcion'] }}</strong> en el mismo momento
-                    de crear la comanda o cobrar. Si el papel no sale, la fila queda aquí con el motivo.
-                </div>
-            </div>
-        @endif
-    </div>
+        </div>
+    @endif
 </div>
 
 <div class="filter-card">

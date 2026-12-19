@@ -80,7 +80,6 @@ class PantallaImpresoraTest extends TestCase
         $this->comanda->comandaDetalles()->create([
             'producto_id' => $producto->id,
             'cantidad' => 1,
-            'tipo_entrega' => 'comer_aqui',
             'precio_unitario_usd' => 2.50,
         ]);
 

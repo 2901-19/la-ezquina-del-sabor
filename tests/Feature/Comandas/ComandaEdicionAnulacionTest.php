@@ -78,7 +78,7 @@ class ComandaEdicionAnulacionTest extends TestCase
         }
 
         return app(ComandaService::class)->crearComandaConLineas($data, [
-            ['producto_id' => $this->producto->id, 'cantidad' => $cantidad, 'tipo_entrega' => 'llevar'],
+            ['producto_id' => $this->producto->id, 'cantidad' => $cantidad],
         ]);
     }
 
@@ -88,7 +88,6 @@ class ComandaEdicionAnulacionTest extends TestCase
             'id' => $d->id,
             'producto_id' => $d->producto_id,
             'cantidad' => (int) $d->cantidad,
-            'tipo_entrega' => $d->tipo_entrega,
             'nota' => $d->nota_producto,
         ])->all();
     }
@@ -98,7 +97,7 @@ class ComandaEdicionAnulacionTest extends TestCase
         $comanda = $this->crearComanda(1);
 
         $lineas = $this->lineas($comanda);
-        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui', 'nota' => 'sin salsa'];
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2, 'nota' => 'sin salsa'];
 
         $this->putJson("/comandas/{$comanda->id}", [
             'notas_generales' => 'Mesa junto a la ventana',
@@ -147,7 +146,7 @@ class ComandaEdicionAnulacionTest extends TestCase
         $this->assertSame('cerrada', $comanda->fresh()->estado_comanda);
 
         $lineas = $this->lineas($comanda);
-        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'];
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1];
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])
             ->assertStatus(422)
@@ -181,6 +180,37 @@ class ComandaEdicionAnulacionTest extends TestCase
         ])->assertStatus(200);
 
         $this->assertSame($cliente->id, (int) $comanda->fresh()->cliente_id);
+    }
+
+    public function test_editar_delivery_global_y_telefono(): void
+    {
+        $comanda = $this->crearComanda(1);
+        $lineas = $this->lineas($comanda);
+
+        $this->putJson("/comandas/{$comanda->id}", [
+            'es_delivery' => true,
+            'lineas' => $lineas,
+        ])->assertStatus(422)->assertJsonValidationErrors('telefono_delivery');
+
+        $this->putJson("/comandas/{$comanda->id}", [
+            'es_delivery' => true,
+            'telefono_delivery' => '0414-1234567',
+            'lineas' => $lineas,
+        ])->assertStatus(200);
+
+        $comanda->refresh();
+        $this->assertTrue($comanda->es_delivery);
+        $this->assertSame('0414-1234567', $comanda->telefono_delivery);
+
+        $this->putJson("/comandas/{$comanda->id}", [
+            'es_delivery' => false,
+            'telefono_delivery' => null,
+            'lineas' => $lineas,
+        ])->assertStatus(200);
+
+        $comanda->refresh();
+        $this->assertFalse($comanda->es_delivery);
+        $this->assertNull($comanda->telefono_delivery);
     }
 
     public function test_anular_comanda_sin_pagos_ni_entregas(): void
@@ -306,7 +336,7 @@ class ComandaEdicionAnulacionTest extends TestCase
         $this->assertEqualsWithDelta(9.0, (float) $mp->fresh()->stock_actual, 0.0001);
 
         $lineas = $this->lineas($comanda);
-        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar'];
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 2];
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
 
@@ -342,8 +372,8 @@ class ComandaEdicionAnulacionTest extends TestCase
         $comanda = app(ComandaService::class)->crearComandaConLineas(
             ['usuario_id' => $this->user->id, 'nombre_cliente_temporal' => 'Mesa 1'],
             [
-                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
-                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $this->producto->id, 'cantidad' => 1],
+                ['producto_id' => $this->producto->id, 'cantidad' => 1],
             ]
         );
 
@@ -363,7 +393,7 @@ class ComandaEdicionAnulacionTest extends TestCase
         $comanda = $this->crearComanda(1);
 
         $lineas = $this->lineas($comanda);
-        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'];
+        $lineas[] = ['id' => null, 'producto_id' => $this->producto->id, 'cantidad' => 1];
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => $lineas])->assertStatus(200);
         $this->assertEqualsWithDelta(10.0, (float) $mp->fresh()->stock_actual, 0.0001);

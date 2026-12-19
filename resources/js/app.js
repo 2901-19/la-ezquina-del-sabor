@@ -443,7 +443,8 @@ function renderComanda(c) {
     var estadoMap = { montar: { label: 'Montar', cls: 'bg-info' }, entrega: { label: 'Entrega', cls: 'bg-primary' }, cobrar: { label: 'Cobrar', cls: 'bg-warning text-dark' }, cerrada: { label: 'Cerrada', cls: 'bg-secondary' }, anulada: { label: 'Anulada', cls: 'bg-danger' } };
     var est = estadoMap[c.estado_comanda] || { label: c.estado_comanda, cls: 'bg-secondary' };
     var cliente = (c.cliente && c.cliente.nombre) ? c.cliente.nombre : (c.nombre_cliente_temporal || 'Sin cliente');
-    var telefono = (c.cliente && c.cliente.telefono) ? c.cliente.telefono : (c.telefono_delivery || '—');
+    var esDelivery = !!c.es_delivery;
+    var telefono = c.telefono_delivery || ((c.cliente && c.cliente.telefono) ? c.cliente.telefono : '—');
     var usuario = c.usuario ? c.usuario.nombre_completo : '—';
     var rol = (c.usuario && c.usuario.rol) ? c.usuario.rol.nombre : '';
     var notas = c.notas_generales || '';
@@ -452,13 +453,11 @@ function renderComanda(c) {
     if (c.comanda_detalles && c.comanda_detalles.length) {
         c.comanda_detalles.forEach(function(d, i) {
             var sub = (d.cantidad * d.precio_unitario_usd).toFixed(2);
-            var tipoMap = { comer_aqui: 'Aquí', llevar: 'Llevar', delivery: 'Delivery' };
-            var tipo = tipoMap[d.tipo_entrega] || d.tipo_entrega;
             var note = d.nota_producto ? '<br><small class="text-muted fst-italic">' + d.nota_producto + '</small>' : '';
-            items += '<tr><td>' + (i + 1) + '</td><td>' + (d.producto ? d.producto.nombre : '—') + note + '</td><td class="text-center">' + d.cantidad + '</td><td class="text-end font-monospace">$' + Number(d.precio_unitario_usd).toFixed(2) + '</td><td class="text-end font-monospace">$' + sub + '</td><td><span class="badge bg-light text-dark">' + tipo + '</span></td></tr>';
+            items += '<tr><td>' + (i + 1) + '</td><td>' + (d.producto ? d.producto.nombre : '—') + note + '</td><td class="text-center">' + d.cantidad + '</td><td class="text-end font-monospace">$' + Number(d.precio_unitario_usd).toFixed(2) + '</td><td class="text-end font-monospace">$' + sub + '</td></tr>';
         });
     } else {
-        items = '<tr><td colspan="6" class="text-center text-muted py-3">Sin productos</td></tr>';
+        items = '<tr><td colspan="5" class="text-center text-muted py-3">Sin productos</td></tr>';
     }
 
     var html = '';
@@ -469,6 +468,7 @@ function renderComanda(c) {
     html += '<div class="col-md-3"><div class="text-muted" style="font-size:12px">Estado</div><div><span class="badge ' + est.cls + '">' + est.label + '</span></div></div>';
     html += '<div class="col-md-3"><div class="text-muted" style="font-size:12px">Fecha</div><div class="fw-bold font-monospace">' + formatDate(c.fecha_creacion) + '</div></div>';
     html += '<div class="col-md-3"><div class="text-muted" style="font-size:12px">Tasa BCV</div><div class="fw-bold font-monospace">' + Number(c.tasa_bcv_aplicada).toFixed(2) + '</div></div>';
+    html += '<div class="col-md-3"><div class="text-muted" style="font-size:12px">Delivery</div><div class="fw-bold">' + (esDelivery ? 'Sí' : 'No') + '</div></div>';
     html += '</div></div>';
 
     html += '<div class="mb-3 pb-3 border-bottom">';
@@ -487,7 +487,7 @@ function renderComanda(c) {
     html += '<div class="mb-3 pb-3 border-bottom">';
     html += '<h6 class="text-uppercase text-muted fw-semibold mb-2" style="font-size:11px;letter-spacing:.08em"><i class="bi bi-bag"></i> Productos</h6>';
     html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
-    html += '<thead><tr class="table-light"><th>#</th><th>Producto</th><th class="text-center">Cant</th><th class="text-end">P. Unit</th><th class="text-end">Subtotal</th><th>Tipo</th></tr></thead>';
+    html += '<thead><tr class="table-light"><th>#</th><th>Producto</th><th class="text-center">Cant</th><th class="text-end">P. Unit</th><th class="text-end">Subtotal</th></tr></thead>';
     html += '<tbody>' + items + '</tbody></table></div></div>';
 
     if (notas) {

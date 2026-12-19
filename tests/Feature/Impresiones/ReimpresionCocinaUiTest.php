@@ -94,7 +94,7 @@ class ReimpresionCocinaUiTest extends TestCase
         $respuesta = $this->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Mesa 5',
             'lineas' => [
-                ['producto_id' => $this->hamburguesa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
+                ['producto_id' => $this->hamburguesa->id, 'cantidad' => 2],
             ],
         ])->assertStatus(200)->json();
 
@@ -164,8 +164,8 @@ class ReimpresionCocinaUiTest extends TestCase
         $existente = $comanda->comandaDetalles()->firstOrFail();
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => [
-            ['id' => $existente->id, 'producto_id' => $this->hamburguesa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
-            ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+            ['id' => $existente->id, 'producto_id' => $this->hamburguesa->id, 'cantidad' => 2],
+            ['producto_id' => $this->refresco->id, 'cantidad' => 1],
         ]])->assertStatus(200);
 
         $this->postJson("/comandas/{$comanda->id}/reimprimir")->assertStatus(200);
@@ -295,8 +295,8 @@ class ReimpresionCocinaUiTest extends TestCase
         $existente = $comanda->comandaDetalles()->firstOrFail();
 
         $this->putJson("/comandas/{$comanda->id}", ['lineas' => [
-            ['id' => $existente->id, 'producto_id' => $this->hamburguesa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
-            ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+            ['id' => $existente->id, 'producto_id' => $this->hamburguesa->id, 'cantidad' => 2],
+            ['producto_id' => $this->refresco->id, 'cantidad' => 1],
         ]])->assertStatus(200);
 
         $adicional = Impresion::where('tipo', 'adicional')->sole();

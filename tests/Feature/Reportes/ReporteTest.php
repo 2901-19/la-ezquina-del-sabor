@@ -78,7 +78,6 @@ class ReporteTest extends TestCase
             'producto_id' => $this->producto->id,
             'cantidad' => 2,
             'precio_unitario_usd' => 10,
-            'tipo_entrega' => 'llevar',
             'entregado' => true,
         ]);
 

@@ -80,8 +80,8 @@ class FlujoOperativoTest extends TestCase
             'descripcion_cliente' => 'Señora del vestido azul',
             'telefono_delivery' => '0414-1234567',
             'lineas' => [
-                ['producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
-                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'delivery', 'nota' => 'sin cebolla'],
+                ['producto_id' => $this->producto->id, 'cantidad' => 2],
+                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'nota' => 'sin cebolla'],
             ],
         ])->assertStatus(200);
 
@@ -148,7 +148,7 @@ class FlujoOperativoTest extends TestCase
         foreach ([1, 2] as $esperado) {
             $this->postJson('/comandas', [
                 'nombre_cliente_temporal' => 'Mesa '.$esperado,
-                'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']],
+                'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1]],
             ])->assertStatus(200);
 
             $this->assertSame($esperado, (int) Comanda::latest('id')->firstOrFail()->numero_correlativo_diario);
@@ -165,7 +165,7 @@ class FlujoOperativoTest extends TestCase
 
         $this->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Mesa nueva',
-            'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']],
+            'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1]],
         ])->assertStatus(200);
 
         $this->assertSame(1, (int) Comanda::latest('id')->firstOrFail()->numero_correlativo_diario);

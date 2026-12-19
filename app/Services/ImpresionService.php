@@ -110,10 +110,9 @@ class ImpresionService
     }
 
     /**
-     * Líneas que cocina aún no tiene en el papel (§5.2): las nuevas, las que
-     * crecieron y las que cambiaron de tipo de consumo. Una comanda a la que
-     * todavía no salió ni el ticket base también devuelve todo, porque el
-     * snapshot encolarado no incluye lo que se agregó después.
+     * Líneas que cocina aún no tiene en el papel (§5.2): las nuevas y las que
+     * crecieron. Una comanda a la que todavía no salió ni el ticket base también
+     * devuelve todo, porque el snapshot encolado no incluye lo que se agregó después.
      *
      * @return list<array{detalle: ComandaDetalle, cantidad: int}>
      */
@@ -132,8 +131,8 @@ class ImpresionService
                 continue;
             }
 
-            if ($anotada['tipo_entrega'] !== (string) $detalle->tipo_entrega) {
-                // Cambió de bloque: cocina necesita la línea completa otra vez.
+            if ($anotada !== null && $anotada['nota'] !== (string) $detalle->nota_producto) {
+                // Cambió la nota (consumo o indicación): cocina necesita la línea completa otra vez.
                 $pendientes[] = ['detalle' => $detalle, 'cantidad' => (int) $detalle->cantidad];
 
                 continue;
@@ -150,7 +149,7 @@ class ImpresionService
     }
 
     /**
-     * @return array<int, array{cantidad: int, tipo_entrega: string}>
+     * @return array<int, array{cantidad: int, nota: string}>
      */
     private function lineasAnotadas(Comanda $comanda): array
     {
@@ -174,7 +173,7 @@ class ImpresionService
 
                 $id = (int) $linea['detalle_id'];
                 $acumuladas[$id]['cantidad'] = ($acumuladas[$id]['cantidad'] ?? 0) + max(1, (int) ($linea['cantidad'] ?? 1));
-                $acumuladas[$id]['tipo_entrega'] = (string) ($linea['tipo_entrega'] ?? '');
+                $acumuladas[$id]['nota'] = (string) ($linea['nota'] ?? '');
             }
         }
 

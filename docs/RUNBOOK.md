@@ -327,8 +327,8 @@ crea el Bluetooth (§4.3).
 
 | Papel | Cuándo sale | Qué lleva |
 | --- | --- | --- |
-| **COMANDA #NNN** | Al confirmar la comanda nueva | Número en doble alto, cliente/referencia, bloques `AQUI` / `LLEVAR` / `DELIVERY`, cantidad en negrita, notas. Sin teléfono, sin precios |
-| **ADICIONAL · COMANDA #NNN** | Al editar una comanda ya impresa, **solo** si hay líneas nuevas | Marco de asteriscos y únicamente lo que falta en el papel (línea nueva, aumento de cantidad o cambio de tipo de consumo) |
+| **COMANDA #NNN** | Al confirmar la comanda nueva | Número en doble alto, cliente/referencia, si es delivery: `Entrega: DELIVERY` y `Telf:`, ítems y cantidades en negrita con notas. Sin precios |
+| **ADICIONAL · COMANDA #NNN** | Al editar una comanda ya impresa, **solo** si hay líneas nuevas | Marco de asteriscos, datos del cliente y delivery si aplica, e ítems en negrita con lo que falta en el papel (línea nueva, aumento de cantidad o cambio de nota) |
 | **DUPLICADO HH:MM** | Al pulsar *Reimprimir* | Copia exacta del papel que ya salió, con el sello bajo el número |
 | **Ticket #NNN (venta)** | Al cobrar, si se acepta *Imprimir* | Negocio, fecha, cliente, líneas en Bs y `TOTAL Bs`. Nunca dólar ni tasa |
 | **ABONO Bs / SALDO PENDIENTE Bs** | Al cobrar una parte | Recibo corto sin lista de productos |
@@ -361,7 +361,7 @@ cobrada igual.
 ## 5. Operación diaria
 
 1. **Apertura**: iniciar sesión → Abrir jornada con tasa BCV y monto inicial.
-2. **Pedidos**: tomar comanda (cliente, productos, tipo de entrega, notas) →
+2. **Pedidos**: tomar comanda (cliente, productos, notas; delivery global con teléfono) →
    imprimir comanda de cocina.
 3. **Cocina**: kanban con polling; avanzar montar → entrega; entregar productos
    parcialmente cuando salgan.
@@ -424,7 +424,7 @@ cobrada igual.
 - [ ] Un usuario desactivado no puede iniciar sesión y conserva su historial.
 - [ ] No se puede cerrar la jornada con una comanda abierta.
 - [ ] Apertura de jornada con tasa del día.
-- [ ] Comanda con líneas comer aquí, llevar y delivery (teléfono obligatorio).
+- [ ] Comanda con notas por producto; delivery global con teléfono obligatorio y visible en el ticket de cocina.
 - [ ] Comanda impresa en la MPT-II (58 mm, 32 columnas, legible a 1 m) y aviso
       en pantalla si la impresora estaba apagada.
 - [ ] Edición de una comanda impresa saca solo el **ADICIONAL**; reimprimir saca

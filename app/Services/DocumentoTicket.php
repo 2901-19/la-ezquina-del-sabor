@@ -83,26 +83,27 @@ final class DocumentoTicket
      * Línea de producto. La cantidad va aparte porque en cocina debe imprimirse
      * en negrita (y en el texto plano se compone como `2x`).
      *
-     * @param  string|null  $etiqueta  Tipo de consumo u otro marcador (se imprime entre corchetes).
+     * @param  string|null  $etiqueta  Marcador opcional (se imprime entre corchetes).
      * @param  string|null  $monto  Importe alineado a la derecha.
      * @param  string|null  $nota  Indicación del producto, en una línea aparte.
-     * @param  array{detalle_id?: int, tipo_entrega?: string}  $referencia  Metadato para
-     *                                                                      poder comparar este documento con el siguiente (no se imprime).
+     * @param  array{detalle_id?: int}  $referencia  Metadato para poder comparar este
+     *                                               documento con el siguiente (no se imprime).
+     * @param  bool  $negrita  Imprime cantidad y producto completos en negrita (cocina).
      */
-    public function item(string $texto, ?int $cantidad = null, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null, array $referencia = []): self
+    public function item(string $texto, ?int $cantidad = null, ?string $etiqueta = null, ?string $monto = null, ?string $nota = null, array $referencia = [], bool $negrita = false): self
     {
         return $this->agregar('item', [
             'texto' => trim($texto),
             'cantidad' => $cantidad,
             'detalle_id' => isset($referencia['detalle_id']) ? (int) $referencia['detalle_id'] : null,
-            'tipo_entrega' => $referencia['tipo_entrega'] ?? null,
             'etiqueta' => ($etiqueta !== null && trim($etiqueta) !== '') ? trim($etiqueta) : null,
             'monto' => $monto,
             'nota' => ($nota !== null && trim($nota) !== '') ? trim($nota) : null,
+            'negrita' => $negrita,
         ]);
     }
 
-    /** Encabezado de bloque (p. ej. `>>> LLEVAR`). */
+    /** Encabezado de bloque (p. ej. `>>> DELIVERY`). */
     public function bloque(string $texto): self
     {
         return $this->agregar('bloque', ['texto' => mb_strtoupper(trim($texto))]);

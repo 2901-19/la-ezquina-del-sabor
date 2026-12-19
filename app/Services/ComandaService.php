@@ -39,6 +39,7 @@ class ComandaService
                 'numero_correlativo_diario' => $this->siguienteCorrelativo($jornada),
                 'nombre_cliente_temporal' => $data['nombre_cliente_temporal'] ?? null,
                 'telefono_delivery' => $data['telefono_delivery'] ?? null,
+                'es_delivery' => (bool) ($data['es_delivery'] ?? false),
                 'notas_generales' => $data['notas_generales'] ?? null,
                 'estado_comanda' => 'montar',
                 'total_usd' => 0,
@@ -50,7 +51,6 @@ class ComandaService
                     $comanda,
                     (int) $linea['producto_id'],
                     (int) $linea['cantidad'],
-                    $linea['tipo_entrega'],
                     $linea['nota'] ?? null
                 );
             }
@@ -72,7 +72,7 @@ class ComandaService
         return (int) $jornada->fresh()->ultimo_numero_comanda;
     }
 
-    public function agregarProducto(Comanda $comanda, int $productoId, int $cantidad, string $tipoEntrega, ?string $nota): ComandaDetalle
+    public function agregarProducto(Comanda $comanda, int $productoId, int $cantidad, ?string $nota): ComandaDetalle
     {
         $producto = Producto::findOrFail($productoId);
 
@@ -81,7 +81,6 @@ class ComandaService
             'producto_id' => $productoId,
             'cantidad' => $cantidad,
             'precio_unitario_usd' => $producto->precio_usd,
-            'tipo_entrega' => $tipoEntrega,
             'entregado' => false,
             'nota_producto' => $nota,
         ]);
@@ -275,7 +274,7 @@ class ComandaService
      * Edita una comanda: agrega productos siempre; quita o modifica líneas
      * solo si no están entregadas. El cliente no se puede cambiar.
      *
-     * @param  array<int, array{id?: int|null, producto_id: int, cantidad: int, tipo_entrega: string, nota?: string|null}>  $lineas
+     * @param  array<int, array{id?: int|null, producto_id: int, cantidad: int, nota?: string|null}>  $lineas
      */
     public function editar(Comanda $comanda, array $data, array $lineas): Comanda
     {
@@ -338,12 +337,10 @@ class ComandaService
 
                     $cambios = [
                         'cantidad' => (int) $linea['cantidad'],
-                        'tipo_entrega' => $linea['tipo_entrega'],
                         'nota_producto' => $linea['nota'] ?? null,
                     ];
 
                     $cambiaAlgo = (int) $detalle->cantidad !== $cambios['cantidad']
-                        || $detalle->tipo_entrega !== $cambios['tipo_entrega']
                         || (string) $detalle->nota_producto !== (string) $cambios['nota_producto'];
 
                     if ($detalle->entregado) {
@@ -365,7 +362,6 @@ class ComandaService
                     $comanda,
                     (int) $linea['producto_id'],
                     (int) $linea['cantidad'],
-                    $linea['tipo_entrega'],
                     $linea['nota'] ?? null
                 );
             }
@@ -378,6 +374,17 @@ class ComandaService
 
             if (array_key_exists('notas_generales', $data)) {
                 $comanda->update(['notas_generales' => $data['notas_generales']]);
+            }
+
+            $cambiosComanda = [];
+            if (array_key_exists('es_delivery', $data)) {
+                $cambiosComanda['es_delivery'] = (bool) $data['es_delivery'];
+            }
+            if (array_key_exists('telefono_delivery', $data)) {
+                $cambiosComanda['telefono_delivery'] = $data['telefono_delivery'];
+            }
+            if ($cambiosComanda !== []) {
+                $comanda->update($cambiosComanda);
             }
 
             // Si el stock ya se descontó, se reconcilia el consumo de las

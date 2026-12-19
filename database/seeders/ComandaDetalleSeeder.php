@@ -17,8 +17,7 @@ class ComandaDetalleSeeder extends Seeder
 
         $productos = Producto::where('activo', true)->get();
         $comandas = Comanda::all();
-
-        $entregas = ['comer_aqui', 'llevar', 'delivery'];
+        $notas = [null, 'Comer aquí', 'Llevar', 'Comer aquí, sin cebolla', 'Llevar, sin salsa'];
 
         foreach ($comandas as $comanda) {
             $numItems = rand(1, 4);
@@ -36,10 +35,9 @@ class ComandaDetalleSeeder extends Seeder
                     'producto_id' => $producto->id,
                     'cantidad' => $cantidad,
                     'precio_unitario_usd' => $precioUnit,
-                    'tipo_entrega' => $comanda->tipo_entrega ?? $entregas[array_rand($entregas)],
                     'entregado' => $comanda->estado_comanda === 'cerrada',
                     'fecha_entrega' => $comanda->estado_comanda === 'cerrada' ? $comanda->fecha_creacion->copy()->addMinutes(rand(15, 60)) : null,
-                    'nota_producto' => null,
+                    'nota_producto' => $notas[array_rand($notas)],
                 ]);
             }
 
