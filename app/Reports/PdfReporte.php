@@ -2,6 +2,7 @@
 
 namespace App\Reports;
 
+use App\Models\Configuracion;
 use FPDF;
 
 class PdfReporte extends FPDF
@@ -20,7 +21,7 @@ class PdfReporte extends FPDF
         $this->SetFont('Arial', 'B', 14);
         $this->Cell(0, 8, $this->txt($this->titulo), 0, 1, 'C');
         $this->SetFont('Arial', '', 8);
-        $this->Cell(0, 5, $this->txt('La Esquina del Sabor · Generado el '.now()->format('d/m/Y H:i')), 0, 1, 'C');
+        $this->Cell(0, 5, $this->txt(Configuracion::datosNegocio()['nombre'].' · Generado el '.now()->format('d/m/Y H:i')), 0, 1, 'C');
         $this->Ln(2);
     }
 

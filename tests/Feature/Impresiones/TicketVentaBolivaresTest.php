@@ -230,6 +230,22 @@ class TicketVentaBolivaresTest extends TestCase
         $this->assertStringContainsString('2x Arepa Reina Pepiada', $texto);
     }
 
+    public function test_el_recibo_de_abono_incluye_los_datos_del_negocio(): void
+    {
+        Configuracion::guardar('nombre_negocio', 'Sabor del Centro');
+        Configuracion::guardar('telefono_negocio', '0414-0000000');
+        Configuracion::guardar('direccion_negocio', 'Calle 5');
+
+        $comanda = $this->crear();
+        $this->cobrar($comanda, [round((float) $comanda->total_usd / 2, 2)]);
+
+        $texto = $this->cola->texto(Impresion::where('tipo', 'venta')->sole());
+
+        $this->assertStringContainsString('Sabor del Centro', $texto);
+        $this->assertStringContainsString('0414-0000000', $texto);
+        $this->assertStringContainsString('Calle 5', $texto);
+    }
+
     public function test_no_imprimir_no_encola_nada(): void
     {
         $comanda = $this->crear();

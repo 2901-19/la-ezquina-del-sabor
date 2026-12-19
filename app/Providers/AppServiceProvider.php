@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Configuracion;
 use App\Models\MateriaPrima;
 use App\Models\Receta;
 use App\Models\Usuario;
@@ -57,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.partials.topbar', function ($view) {
             $tasa = app(TasaBcvService::class)->getTasaActual();
             $view->with('tasaBcv', $tasa);
+        });
+
+        View::composer(['layouts.app', 'auth.login'], function ($view) {
+            $view->with('negocio', Configuracion::datosNegocio());
         });
     }
 }

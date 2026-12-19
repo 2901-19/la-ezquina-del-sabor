@@ -1194,3 +1194,68 @@ table.dataTable thead th.sorting { cursor: default; }
   .login-brand-foot { display: none; }
   .login-card { padding: 28px 24px; }
 }
+
+/* Acción compacta en línea: campo y botón en una sola fila */
+.config-inline-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.config-inline-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.config-inline-row .input-brand,
+.config-inline-row .btn-primary-brand {
+  height: 44px;
+}
+
+.config-inline-row .btn-primary-brand {
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .config-inline-row { align-items: stretch; flex-direction: column; }
+  .config-inline-row .btn-primary-brand { width: 100%; }
+}
+
+/* Impresora: rejilla de campos y acciones alineadas, sin huecos */
+.config-printer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.config-printer-grid--equal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.config-printer-grid--port { grid-template-columns: minmax(0, 1fr) 160px; }
+.config-printer-grid .select-brand,
+.config-printer-grid .input-brand { width: 100%; }
+.config-printer-single { margin-bottom: 16px; }
+
+.config-printer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.config-printer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 575.98px) {
+  .config-printer-grid,
+  .config-printer-grid--equal,
+  .config-printer-grid--port { grid-template-columns: 1fr; }
+  .config-printer-actions .btn-primary-brand { width: 100%; justify-content: center; }
+}

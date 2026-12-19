@@ -29,23 +29,11 @@ class TicketService
     }
 
     /**
-     * @return array{nombre: string, telefono: string, direccion: string}
-     */
-    public function datosNegocio(): array
-    {
-        return [
-            'nombre' => (string) Configuracion::obtener('nombre_negocio', 'La Esquina del Sabor'),
-            'telefono' => (string) Configuracion::obtener('telefono_negocio', ''),
-            'direccion' => (string) Configuracion::obtener('direccion_negocio', ''),
-        ];
-    }
-
-    /**
      * Ticket de prueba para validar la impresora configurada.
      */
     public function documentoPrueba(): DocumentoTicket
     {
-        $negocio = $this->datosNegocio();
+        $negocio = Configuracion::datosNegocio();
         $documento = (new DocumentoTicket)
             ->ancho($this->ancho())
             ->titulo($negocio['nombre']);
@@ -53,6 +41,8 @@ class TicketService
         if ($negocio['telefono'] !== '') {
             $documento->subtitulo('Telf: '.$negocio['telefono']);
         }
+
+        $documento->meta('Dirección', $negocio['direccion']);
 
         return $documento
             ->separador()
@@ -203,13 +193,14 @@ class TicketService
     public function documentoVenta(Comanda $comanda): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'comandaDetalles.producto', 'pagos']);
-        $negocio = $this->datosNegocio();
+        $negocio = Configuracion::datosNegocio();
         $totales = $this->totalesEnBolivares($comanda);
 
         $documento = (new DocumentoTicket)
             ->ancho($this->ancho())
             ->titulo($negocio['nombre'])
             ->meta('Dirección', $negocio['direccion'])
+            ->meta('Teléfono', $negocio['telefono'])
             ->separador(true)
             ->numero('Ticket', '#'.$this->numero($comanda))
             ->meta('Fecha', $this->fecha($comanda))
@@ -254,12 +245,14 @@ class TicketService
     public function documentoAbono(Comanda $comanda, Pago $pago): DocumentoTicket
     {
         $comanda->loadMissing(['cliente', 'pagos']);
-        $negocio = $this->datosNegocio();
+        $negocio = Configuracion::datosNegocio();
         $totales = $this->totalesEnBolivares($comanda);
 
         return (new DocumentoTicket)
             ->ancho($this->ancho())
             ->titulo($negocio['nombre'])
+            ->meta('Dirección', $negocio['direccion'])
+            ->meta('Teléfono', $negocio['telefono'])
             ->separador(true)
             ->meta('Fecha', ($pago->created_at ?? now())->format('d/m/Y H:i'))
             ->meta('Cliente', $this->cliente($comanda))

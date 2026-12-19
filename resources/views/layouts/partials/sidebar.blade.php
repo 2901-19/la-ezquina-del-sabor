@@ -3,7 +3,7 @@
         <div class="sidebar-logo">
             <i class="bi bi-shop"></i>
         </div>
-        <div class="sidebar-name">La Esquina<br>del Sabor</div>
+        <div class="sidebar-name">{{ $negocio['nombre'] ?? 'La Esquina del Sabor' }}</div>
     </div>
     <nav class="sidebar-nav">
         <div class="nav-section-label">Operación</div>
