@@ -103,22 +103,24 @@ class ConfiguracionTest extends TestCase
             ->assertSee('PRUEBA DE IMPRESION');
     }
 
-    public function test_actualizar_configuracion_guarda_la_tasa_y_su_fecha(): void
+    public function test_actualizar_tasa_guarda_la_tasa_y_su_fecha(): void
     {
-        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
-            'tasa_bcv' => 950,
-            'nombre_negocio' => 'La Esquina del Sabor',
-            'telefono_negocio' => '0424-1234567',
-            'direccion_negocio' => 'Av. Principal',
-            'impresora_nombre' => 'EPSON TM-T20',
-            'regla_puntos' => 1,
-            'puntos_valor_usd' => 0.1,
-            'margen_default' => 40,
-        ])->assertStatus(200);
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/tasa', ['tasa_bcv' => 950])
+            ->assertStatus(200)
+            ->assertJsonPath('data.tasa_bcv', 950);
 
         $this->assertSame('950', Configuracion::obtener('tasa_bcv'));
-        $this->assertEqualsWithDelta(40.0, json_decode(Configuracion::obtener('params_precios'), true)['margen_default'], 0.001);
         $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
+    }
+
+    public function test_actualizar_precios_guarda_el_margen_default(): void
+    {
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/precios', ['margen_default' => 35])
+            ->assertStatus(200);
+
+        $this->assertEqualsWithDelta(35.0, json_decode(Configuracion::obtener('params_precios'), true)['margen_default'], 0.001);
     }
 
     public function test_el_formulario_de_ajustes_envia_todos_los_campos_que_el_controlador_exige(): void
@@ -139,6 +141,85 @@ class ConfiguracionTest extends TestCase
                 "el formulario no envía {$campo}: Guardar configuración daría 422"
             );
         }
+
+        $this->assertSame(5, substr_count($html, 'class="ajax-form"'));
+    }
+
+    public function test_cada_modulo_se_actualiza_sin_tocar_los_demas(): void
+    {
+        Configuracion::guardar('tasa_bcv', 818);
+        Configuracion::guardar('impresora_tipo', 'ninguna');
+        Configuracion::guardar('regla_puntos', 1);
+        Configuracion::guardar('puntos_valor_usd', 0.1);
+
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/datos-negocio', [
+            'nombre_negocio' => 'Sabor del Centro',
+            'telefono_negocio' => '0414-9999999',
+            'direccion_negocio' => 'Calle Nueva',
+        ])->assertStatus(200);
+
+        $this->assertSame('Sabor del Centro', Configuracion::obtener('nombre_negocio'));
+        $this->assertSame('818', Configuracion::obtener('tasa_bcv'));
+        $this->assertSame('ninguna', Configuracion::obtener('impresora_tipo'));
+        $this->assertSame('1', Configuracion::obtener('regla_puntos'));
+
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/puntos', [
+            'regla_puntos' => 2,
+            'puntos_valor_usd' => 0.25,
+        ])->assertStatus(200);
+
+        $this->assertSame('2', Configuracion::obtener('regla_puntos'));
+        $this->assertSame('0.25', Configuracion::obtener('puntos_valor_usd'));
+        $this->assertSame('Sabor del Centro', Configuracion::obtener('nombre_negocio'));
+        $this->assertSame('818', Configuracion::obtener('tasa_bcv'));
+
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/precios', [
+            'margen_default' => 35,
+        ])->assertStatus(200);
+
+        $this->assertEqualsWithDelta(35.0, json_decode(Configuracion::obtener('params_precios'), true)['margen_default'], 0.001);
+        $this->assertSame('2', Configuracion::obtener('regla_puntos'));
+    }
+
+    public function test_cada_modulo_valida_solo_sus_campos(): void
+    {
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/datos-negocio', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('nombre_negocio');
+
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/tasa', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('tasa_bcv');
+
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/impresora', ['impresora_tipo' => 'invalida'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('impresora_tipo');
+
+        $this->actingAs($this->user)
+            ->putJson('/sistema/configuracion/puntos', ['regla_puntos' => -1, 'puntos_valor_usd' => -0.5])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['regla_puntos', 'puntos_valor_usd']);
+    }
+
+    public function test_los_endpoints_de_configuracion_requieren_permiso(): void
+    {
+        $role = Role::create(['nombre' => 'Sin configurar', 'descripcion' => 'Nada']);
+        $usuario = Usuario::create([
+            'rol_id' => $role->id,
+            'username' => 'nadie',
+            'password_hash' => bcrypt('1234'),
+            'nombre_completo' => 'Nadie',
+            'activo' => true,
+        ]);
+
+        $this->actingAs($usuario)->putJson('/sistema/configuracion/datos-negocio', ['nombre_negocio' => 'X'])->assertStatus(403);
+        $this->actingAs($usuario)->putJson('/sistema/configuracion/tasa', ['tasa_bcv' => 100])->assertStatus(403);
+        $this->actingAs($usuario)->putJson('/sistema/configuracion/impresora', ['impresora_tipo' => 'ninguna'])->assertStatus(403);
+        $this->actingAs($usuario)->putJson('/sistema/configuracion/precios', ['margen_default' => 30])->assertStatus(403);
+        $this->actingAs($usuario)->putJson('/sistema/configuracion/puntos', ['regla_puntos' => 1, 'puntos_valor_usd' => 0.1])->assertStatus(403);
     }
 
     public function test_los_datos_del_negocio_se_reflejan_en_la_interfaz_y_los_tickets(): void
@@ -175,40 +256,27 @@ class ConfiguracionTest extends TestCase
 
     public function test_guardar_el_canal_de_impresion_desde_la_pantalla(): void
     {
-        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
-            'tasa_bcv' => 818,
-            'nombre_negocio' => 'La Esquina del Sabor',
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/impresora', [
             'impresora_tipo' => 'compartida',
             'impresora_nombre' => 'MPT-II',
             'impresora_equipo' => 'localhost',
             'ancho_papel' => '58',
-            'regla_puntos' => 1,
-            'puntos_valor_usd' => 0.1,
-            'margen_default' => 30,
         ])->assertStatus(200);
 
         $this->assertSame('compartida', Configuracion::obtener('impresora_tipo'));
         $this->assertSame('MPT-II', Configuracion::obtener('impresora_nombre'));
 
-        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
-            'tasa_bcv' => 818,
-            'nombre_negocio' => 'La Esquina del Sabor',
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/impresora', [
             'impresora_tipo' => 'ninguna',
-            'regla_puntos' => 1,
-            'puntos_valor_usd' => 0.1,
-            'margen_default' => 30,
         ])->assertStatus(200);
 
         $this->assertSame('ninguna', Configuracion::obtener('impresora_tipo'));
+        $this->assertSame('La Esquina del Sabor', Configuracion::obtener('nombre_negocio'));
     }
 
     public function test_actualizar_configuracion_rechaza_margen_fuera_de_rango(): void
     {
-        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
-            'tasa_bcv' => 950,
-            'nombre_negocio' => 'La Esquina del Sabor',
-            'regla_puntos' => 1,
-            'puntos_valor_usd' => 0.1,
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/precios', [
             'margen_default' => 150,
         ])->assertStatus(422)->assertJsonValidationErrors('margen_default');
     }

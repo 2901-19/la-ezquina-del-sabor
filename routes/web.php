@@ -250,7 +250,11 @@ Route::middleware(['auth'])->group(function () {
     // Configuración
     Route::middleware('permiso:configurar')->group(function () {
         Route::get('/sistema/configuracion', [ConfiguracionController::class, 'index'])->name('sistema.configuracion');
-        Route::post('/sistema/configuracion', [ConfiguracionController::class, 'update'])->name('sistema.configuracion.update');
+        Route::put('/sistema/configuracion/datos-negocio', [ConfiguracionController::class, 'actualizarDatosNegocio'])->name('sistema.configuracion.datos-negocio');
+        Route::put('/sistema/configuracion/tasa', [ConfiguracionController::class, 'actualizarTasa'])->name('sistema.configuracion.tasa');
+        Route::put('/sistema/configuracion/impresora', [ConfiguracionController::class, 'actualizarImpresora'])->name('sistema.configuracion.impresora');
+        Route::put('/sistema/configuracion/precios', [ConfiguracionController::class, 'actualizarPrecios'])->name('sistema.configuracion.precios');
+        Route::put('/sistema/configuracion/puntos', [ConfiguracionController::class, 'actualizarPuntos'])->name('sistema.configuracion.puntos');
         Route::get('/sistema/configuracion/ticket-prueba', [TicketController::class, 'prueba'])->name('sistema.configuracion.ticket-prueba');
         Route::get('/sistema/backup', [BackupController::class, 'descargar'])->name('sistema.backup');
 

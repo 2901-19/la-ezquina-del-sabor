@@ -144,15 +144,8 @@ class AuditoriaTest extends TestCase
     {
         Configuracion::guardar('tasa_bcv', 100);
 
-        $this->postJson('/sistema/configuracion', [
+        $this->putJson('/sistema/configuracion/tasa', [
             'tasa_bcv' => 120,
-            'nombre_negocio' => 'La Esquina',
-            'telefono_negocio' => '0412',
-            'direccion_negocio' => 'Calle',
-            'impresora_nombre' => '',
-            'regla_puntos' => 1,
-            'puntos_valor_usd' => 0.1,
-            'margen_default' => 30,
         ])->assertStatus(200);
 
         $this->assertDatabaseHas('auditoria', ['accion' => 'actualizar_configuracion']);

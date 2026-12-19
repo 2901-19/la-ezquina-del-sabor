@@ -128,15 +128,8 @@ class InventarioInteligenteTest extends TestCase
             'activo' => true,
         ]);
 
-        $this->actingAs($this->user)->postJson('/sistema/configuracion', [
+        $this->actingAs($this->user)->putJson('/sistema/configuracion/tasa', [
             'tasa_bcv' => 900,
-            'nombre_negocio' => 'La Esquina del Sabor',
-            'telefono_negocio' => '0412',
-            'direccion_negocio' => 'Calle',
-            'impresora_nombre' => '',
-            'regla_puntos' => 10,
-            'puntos_valor_usd' => 0.1,
-            'margen_default' => 30,
         ])->assertStatus(200)->assertJsonPath('data.tasa_actualizada', true);
 
         $this->assertNotNull(Configuracion::obtener('tasa_bcv_actualizada_en'));
