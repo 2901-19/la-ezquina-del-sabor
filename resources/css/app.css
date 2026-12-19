@@ -1194,3 +1194,32 @@ table.dataTable thead th.sorting { cursor: default; }
   .login-brand-foot { display: none; }
   .login-card { padding: 28px 24px; }
 }
+
+/* Acción compacta de tasa: campo y botón en una sola fila */
+.config-tasa-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.config-tasa-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.config-tasa-row .input-brand,
+.config-tasa-row .btn-primary-brand {
+  height: 44px;
+}
+
+.config-tasa-row .btn-primary-brand {
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .config-tasa-row { align-items: stretch; flex-direction: column; }
+  .config-tasa-row .btn-primary-brand { width: 100%; }
+}

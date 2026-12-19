@@ -34,14 +34,16 @@
         <div class="panel" id="tasa">
             <div class="panel-head"><div class="panel-title">Tasa de cambio</div></div>
             <div class="panel-body">
-                <div style="margin-bottom:16px;">
-                    <label class="form-label-brand" for="tasa_bcv">Tasa BCV (Bs/USD) <span style="color:var(--danger)">*</span></label>
-                    <input type="number" id="tasa_bcv" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? config('negocio.tasa_bcv_fallback') }}" step="0.01" min="0" required>
-                    @if (! empty($configs['tasa_bcv_actualizada_en']))
-                        <p class="help-text">Última actualización: {{ \Illuminate\Support\Carbon::parse($configs['tasa_bcv_actualizada_en'])->format('d/m/Y H:i') }}</p>
-                    @endif
+                <div class="config-tasa-row">
+                    <div class="config-tasa-field">
+                        <label class="form-label-brand" for="tasa_bcv">Tasa BCV (Bs/USD) <span style="color:var(--danger)">*</span></label>
+                        <input type="number" id="tasa_bcv" name="tasa_bcv" class="form-control input-brand" value="{{ $configs['tasa_bcv'] ?? config('negocio.tasa_bcv_fallback') }}" step="0.01" min="0" required>
+                    </div>
+                    <button type="submit" class="btn-primary-brand">Actualizar</button>
                 </div>
-                <button type="submit" class="btn-primary-brand">Guardar tasa</button>
+                @if (! empty($configs['tasa_bcv_actualizada_en']))
+                    <p class="help-text">Última actualización: {{ \Illuminate\Support\Carbon::parse($configs['tasa_bcv_actualizada_en'])->format('d/m/Y H:i') }}</p>
+                @endif
             </div>
         </div>
     </form>
