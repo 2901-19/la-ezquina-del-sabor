@@ -1,9 +1,8 @@
 # AGENTS.md
 
 Guía operativa para agentes (y humanos) que trabajen en **La Esquina del Sabor**.
-El plan de trabajo normativo es `plan_desarrollo.md`; los requisitos son
-`requisitos.md`; el sistema visual es `DESIGN.md`. Ante conflicto, gana
-`requisitos.md` > `plan_desarrollo.md` > este archivo.
+Los requisitos son `requisitos.md`; el sistema visual es `DESIGN.md`. Ante
+conflicto, gana `requisitos.md` > este archivo.
 
 ## 1. Stack y comandos
 
@@ -92,23 +91,24 @@ estados de comanda, pagos/créditos y cierre de jornada.
   `npm run build` → push → PR con `gh` → merge con
   `gh pr merge --merge --delete-branch`.
 
-## 6. Flujo de trabajo por fases (agentes)
+## 6. Flujo de trabajo
 
-- Se ejecuta **una fase/bloque del `plan_desarrollo.md` a la vez**.
-- Mientras haya un objetivo (goal) activo, el agente avanza **sin auditoría por
-  bloque**: al cerrar cada bloque ejecuta pint + tests + build, commitea y sigue
-  con el siguiente sin detenerse.
-- La revisión del usuario se hace **al final del goal** (o cuando él la pida
-  explícitamente). Si pide revisar un bloque, se frena en ese punto.
-- Al cerrar cada bloque: 1) pint + tests + build, 2) commit atómico con
-  Conventional Commits, 3) anotar pendientes/deuda en el reporte del goal.
-- No ampliar alcance: si aparece trabajo fuera de la fase, anotarlo y proponerlo.
-- Si el plan cambia (p. ej. rediseño del POS), documentar la decisión en este
-  archivo o en el PR antes de implementar.
+- Avanzar por bloques lógicos con un commit atómico por cambio, usando
+  Conventional Commits en español.
+- Al cerrar cada bloque: `./vendor/bin/pint` sobre lo tocado, `php artisan test`
+  y `npm run build` si hubo frontend.
+- No ampliar alcance: si aparece trabajo fuera del cambio pedido, anotarlo y
+  proponerlo.
+- La revisión del usuario se hace al final del trabajo o cuando él la pida
+  explícitamente.
 
 ## 7. Estado del proyecto
 
-- Fases 1 y 2 del plan implementadas en su mayoría; el núcleo operativo
-  (Fase 3: comandas, cobro, impresión) es el siguiente bloque de trabajo.
+- Sistema operativo completo: comandas, cobro, impresión térmica, inventario,
+  fidelización, créditos, cierre de jornada, reportes, configuración, auditoría y
+  respaldo. Suite de pruebas verde y flujo operativo cubierto.
+- Pendiente operativo: alta de la impresora en la PC de caja (Windows) y
+  verificación en sitio (`docs/RUNBOOK.md` §4.2, §4.3 y §4.8). El worker
+  residente de la cola de impresión es opcional y no está implementado.
 - El POS se inspira en `CasitaDeRomila` (layout carrito + catálogo), adaptado a
   `DESIGN.md` y al flujo de comandas propio.

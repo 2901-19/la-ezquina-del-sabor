@@ -7,7 +7,6 @@ cierre de jornada y reportes. Los precios se manejan en USD y se convierten a
 bolívares con la tasa BCV configurada.
 
 - Requisitos del negocio: [`requisitos.md`](requisitos.md)
-- Plan de desarrollo: [`plan_desarrollo.md`](plan_desarrollo.md)
 - Sistema de diseño (normativo para UI): [`DESIGN.md`](DESIGN.md)
 - Guía de contribución: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Reglas para agentes: [`AGENTS.md`](AGENTS.md)
