@@ -62,8 +62,8 @@
                 @endcan
             </div>
             <div class="panel-body">
-                <div class="filter-selects">
-                    <div style="margin-bottom:16px;">
+                <div class="config-printer-grid">
+                    <div>
                         <label class="form-label-brand" for="impresora_tipo">Canal de impresión</label>
                         <select name="impresora_tipo" id="impresora_tipo" class="form-select select-brand">
                             @foreach (['ninguna' => 'Sin impresora (solo pantalla)', 'compartida' => 'Impresora de Windows (compartida)', 'serie' => 'Puerto serie (COM / rfcomm)', 'red' => 'Impresora de red (TCP 9100)'] as $valor => $etiqueta)
@@ -71,7 +71,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div style="margin-bottom:16px;">
+                    <div>
                         <label class="form-label-brand" for="ancho_papel">Ancho del papel</label>
                         <select name="ancho_papel" id="ancho_papel" class="form-select select-brand">
                             <option value="80" {{ ($configs['ancho_papel'] ?? '58') === '80' ? 'selected' : '' }}>80 mm (42 caracteres)</option>
@@ -81,13 +81,13 @@
                 </div>
 
                 <div class="canal-canales" data-canal="compartida">
-                    <div class="filter-selects">
-                        <div style="margin-bottom:16px;">
+                    <div class="config-printer-grid config-printer-grid--equal">
+                        <div>
                             <label class="form-label-brand" for="impresora_nombre">Nombre de la impresora compartida</label>
                             <input type="text" id="impresora_nombre" name="impresora_nombre" class="form-control input-brand"
                                 placeholder="MPT-II" value="{{ $configs['impresora_nombre'] ?? '' }}">
                         </div>
-                        <div style="margin-bottom:16px;">
+                        <div>
                             <label class="form-label-brand" for="impresora_equipo">Equipo (opcional)</label>
                             <input type="text" id="impresora_equipo" name="impresora_equipo" class="form-control input-brand"
                                 placeholder="localhost" value="{{ $configs['impresora_equipo'] ?? '' }}">
@@ -101,7 +101,7 @@
                 </div>
 
                 <div class="canal-canales" data-canal="serie">
-                    <div style="margin-bottom:16px;">
+                    <div class="config-printer-single">
                         <label class="form-label-brand" for="impresora_puerto">Puerto serie</label>
                         <input type="text" id="impresora_puerto" name="impresora_puerto" class="form-control input-brand"
                             placeholder="COM3 o /dev/rfcomm0" value="{{ $configs['impresora_puerto'] ?? '' }}">
@@ -109,13 +109,13 @@
                 </div>
 
                 <div class="canal-canales" data-canal="red">
-                    <div class="filter-selects">
-                        <div style="margin-bottom:16px;">
+                    <div class="config-printer-grid config-printer-grid--port">
+                        <div>
                             <label class="form-label-brand" for="impresora_host">IP de la impresora</label>
                             <input type="text" id="impresora_host" name="impresora_host" class="form-control input-brand"
                                 placeholder="192.168.1.100" value="{{ $configs['impresora_host'] ?? '' }}">
                         </div>
-                        <div style="margin-bottom:16px;">
+                        <div>
                             <label class="form-label-brand" for="impresora_puerto_red">Puerto raw</label>
                             <input type="number" id="impresora_puerto_red" name="impresora_puerto_red" class="form-control input-brand"
                                 value="{{ $configs['impresora_puerto_red'] ?? '9100' }}">
@@ -123,14 +123,15 @@
                     </div>
                 </div>
 
-                <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
-                    <i class="bi bi-printer"></i> Ver ticket de prueba
-                </a>
-                <a href="{{ route('sistema.backup') }}" class="btn-cancel" style="margin-left:8px;">
-                    <i class="bi bi-download"></i> Descargar respaldo
-                </a>
-
-                <div style="margin-top:16px;">
+                <div class="config-printer-actions">
+                    <div class="config-printer-links">
+                        <a href="{{ route('sistema.configuracion.ticket-prueba') }}" target="_blank" class="btn-cancel">
+                            <i class="bi bi-printer"></i> Ver ticket de prueba
+                        </a>
+                        <a href="{{ route('sistema.backup') }}" class="btn-cancel">
+                            <i class="bi bi-download"></i> Descargar respaldo
+                        </a>
+                    </div>
                     <button type="submit" class="btn-primary-brand">Guardar impresora</button>
                 </div>
             </div>
