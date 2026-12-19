@@ -2,7 +2,7 @@
 @section('title', 'Configuración')
 @section('page_title', 'Configuración General')
 @section('content')
-<div style="max-width:700px;">
+<div style="max-width:700px; margin:0 auto;">
     {{-- Datos del negocio --}}
     <form class="ajax-form" method="POST" action="{{ route('sistema.configuracion.datos-negocio') }}" style="margin-bottom:20px;">
         @csrf
