@@ -44,12 +44,6 @@ const ESTADO_URL = (id) => '{{ url('/comandas') }}/' + id + '/estado';
 const REIMPRIMIR_URL = (id) => '{{ url('/comandas') }}/' + id + '/reimprimir';
 const ENTREGAR_URL = (comandaId, lineaId) => '{{ url('/comandas') }}/' + comandaId + '/lineas/' + lineaId + '/entregar';
 
-const ETIQUETA_ENTREGA = {
-    comer_aqui: 'Comer aquí',
-    llevar: 'Llevar',
-    delivery: 'Delivery',
-};
-
 function csrf() {
     const token = document.querySelector('meta[name="csrf-token"]');
 
@@ -87,7 +81,6 @@ function tarjeta(comanda) {
         return '<li class="kanban-linea">' +
             '<span class="kanban-cant">' + detalle.cantidad + '×</span>' +
             '<span class="kanban-producto">' + escapar(detalle.producto) +
-                '<span class="kanban-tipo">' + (ETIQUETA_ENTREGA[detalle.tipo_entrega] || detalle.tipo_entrega) + '</span>' +
                 nota +
             '</span>' +
             '<span class="kanban-linea-accion">' + entregado + accion + '</span>' +
@@ -102,6 +95,7 @@ function tarjeta(comanda) {
         accionComanda = '<button type="button" class="btn-ghost-brand kanban-accion" data-estado-btn="cobrar" data-id="' + comanda.id + '">Listo para cobrar</button>';
     }
 
+    const entrega = comanda.es_delivery ? '<span class="kanban-tipo">DELIVERY</span>' : '';
     const telefono = comanda.telefono ? '<div class="kanban-tel"><i class="bi bi-telephone"></i> ' + escapar(comanda.telefono) + '</div>' : '';
     const imprimir = '<a class="kanban-mini" href="{{ url('/comandas') }}/' + comanda.id + '/ticket" target="_blank" rel="noopener" title="Ver comanda"><i class="bi bi-printer"></i></a>'
         + '<button type="button" class="kanban-mini" data-reimprimir="' + comanda.id + '" title="Reimprimir (DUPLICADO)"><i class="bi bi-printer-fill"></i></button>';
@@ -112,7 +106,7 @@ function tarjeta(comanda) {
             '<span class="kanban-num">#' + numero + '</span>' +
             '<span class="kanban-card-tools">' + imprimir + '<span class="kanban-min">' + comanda.minutos + ' min</span></span>' +
         '</header>' +
-        '<div class="kanban-cliente">' + escapar(comanda.cliente) + '</div>' +
+        '<div class="kanban-cliente">' + escapar(comanda.cliente) + ' ' + entrega + '</div>' +
         telefono + notas +
         '<ul class="kanban-lineas">' + lineas + '</ul>' +
         accionComanda +

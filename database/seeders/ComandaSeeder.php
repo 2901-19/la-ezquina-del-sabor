@@ -22,7 +22,6 @@ class ComandaSeeder extends Seeder
         $clientes = Cliente::all();
 
         $estados = ['montar', 'entrega', 'cobrar', 'cerrada'];
-        $entregas = ['comer_aqui', 'llevar', 'delivery'];
         $mesas = ['Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5'];
 
         // Distribute 25 orders across 5 jornadas (correlativo reinicia por jornada)
@@ -33,7 +32,7 @@ class ComandaSeeder extends Seeder
             $count = $dist[$jIdx];
             for ($i = 0; $i < $count; $i++) {
                 $estado = $jornada->estado === 'cerrada' ? 'cerrada' : $estados[array_rand($estados)];
-                $tipoEntrega = $entregas[array_rand($entregas)];
+                $esDelivery = rand(0, 4) === 0;
                 $cliente = $clientes->random();
                 $usuario = rand(0, 1) ? $admin : $recepcion;
 
@@ -46,7 +45,8 @@ class ComandaSeeder extends Seeder
                     'tasa_bcv_aplicada' => $jornada->tasa_bcv_apertura,
                     'numero_correlativo_diario' => $num,
                     'nombre_cliente_temporal' => null,
-                    'telefono_delivery' => $tipoEntrega === 'delivery' ? $cliente->telefono : null,
+                    'telefono_delivery' => $esDelivery ? $cliente->telefono : null,
+                    'es_delivery' => $esDelivery,
                     'estado_comanda' => $estado,
                     'total_usd' => $totalUsd,
                     'total_ve' => round($totalUsd * $jornada->tasa_bcv_apertura, 2),

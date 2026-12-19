@@ -92,8 +92,8 @@ class TicketEscposTest extends TestCase
             'descripcion_cliente' => 'Salida de quince',
             'notas_generales' => 'Aviso cuando saquen el pedido',
             'lineas' => [
-                ['producto_id' => $producto->id, 'cantidad' => 3, 'tipo_entrega' => 'comer_aqui', 'nota' => 'Sin ajo'],
-                ['producto_id' => $producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $producto->id, 'cantidad' => 3, 'nota' => 'Sin ajo'],
+                ['producto_id' => $producto->id, 'cantidad' => 1],
             ],
         ])->assertStatus(200);
 
@@ -118,13 +118,12 @@ class TicketEscposTest extends TestCase
         $this->assertStringContainsString($cabecera.'COMANDA #001', $bytes);
     }
 
-    public function test_la_cantidad_sale_en_negrita_y_el_nombre_no(): void
+    public function test_la_cantidad_y_el_nombre_salen_en_negrita(): void
     {
         $bytes = $this->render($this->tickets->documentoCocina($this->comanda()));
-        $normal = self::ESC.'E'."\x00".self::ESC.'-'."\x00".self::ESC.'a'."\x00".self::GS.'!'."\x00";
 
         $this->assertStringContainsString(
-            $normal.self::ESC.'E'."\x01".'3x '.self::ESC.'E'."\x00".'Pabell',
+            self::ESC.'E'."\x01".self::ESC.'-'."\x00".self::ESC.'a'."\x00".self::GS.'!'."\x00".'3x Pabell',
             $bytes,
         );
     }
@@ -180,9 +179,9 @@ class TicketEscposTest extends TestCase
         );
     }
 
-    public function test_los_bloques_de_cocina_salen_en_negrita_y_subrayado(): void
+    public function test_un_bloque_sale_en_negrita_y_subrayado(): void
     {
-        $bytes = $this->render($this->tickets->documentoCocina($this->comanda()));
+        $bytes = $this->render((new DocumentoTicket)->ancho($this->tickets->ancho())->bloque('llevar'));
 
         $bloque = self::ESC.'E'."\x01".self::ESC.'-'."\x01".self::ESC.'a'."\x00".self::GS.'!'."\x00";
 

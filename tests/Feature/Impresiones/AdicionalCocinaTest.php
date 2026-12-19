@@ -123,7 +123,6 @@ class AdicionalCocinaTest extends TestCase
             'id' => $detalle->id,
             'producto_id' => $detalle->producto_id,
             'cantidad' => (int) $detalle->cantidad,
-            'tipo_entrega' => $detalle->tipo_entrega,
             'nota' => $detalle->nota_producto,
         ];
     }
@@ -139,14 +138,14 @@ class AdicionalCocinaTest extends TestCase
     public function test_agregar_un_producto_imprime_solo_la_linea_nueva(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 1],
         ]);
 
         $this->assertSame(1, Impresion::count());
 
         $respuesta = $this->editar($comanda->fresh(), [
             $this->linea($comanda->comandaDetalles()->first()),
-            ['producto_id' => $this->refresco->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar'],
+            ['producto_id' => $this->refresco->id, 'cantidad' => 2],
         ]);
 
         $this->assertSame('impresa', $respuesta['data']['impresion']['estado']);
@@ -162,7 +161,6 @@ class AdicionalCocinaTest extends TestCase
 
         $this->assertStringContainsString('ADICIONAL · COMANDA #001', $texto);
         $this->assertStringContainsString('2x Refresco 350ml', $texto);
-        $this->assertStringContainsString('>>> LLEVAR', $texto);
         $this->assertStringNotContainsString('Arepa', $texto, 'Lo que ya está en el papel no se repite');
         $this->assertStringContainsString('********************************', $texto);
     }
@@ -170,7 +168,7 @@ class AdicionalCocinaTest extends TestCase
     public function test_una_edicion_sin_lineas_nuevas_no_saca_papel(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 2],
         ]);
 
         $antes = Impresion::count();
@@ -187,7 +185,7 @@ class AdicionalCocinaTest extends TestCase
     public function test_aumentar_la_cantidad_imprime_la_diferencia(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 2],
         ]);
 
         $detalle = $comanda->comandaDetalles()->firstOrFail();
@@ -205,7 +203,7 @@ class AdicionalCocinaTest extends TestCase
     public function test_bajar_la_cantidad_no_imprime_nada(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 4, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 4],
         ]);
 
         $linea = $this->linea($comanda->comandaDetalles()->firstOrFail());
@@ -217,14 +215,14 @@ class AdicionalCocinaTest extends TestCase
         $this->assertSame(1, Impresion::count());
     }
 
-    public function test_cambiar_el_tipo_de_consumo_vuelve_a_imprimir_la_linea(): void
+    public function test_cambiar_la_nota_vuelve_a_imprimir_la_linea(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 2, 'nota' => 'Comer aquí'],
         ]);
 
         $linea = $this->linea($comanda->comandaDetalles()->firstOrFail());
-        $linea['tipo_entrega'] = 'llevar';
+        $linea['nota'] = 'Llevar';
 
         $this->editar($comanda, [$linea]);
 
@@ -232,20 +230,19 @@ class AdicionalCocinaTest extends TestCase
         $texto = $this->cola->texto($adicional);
 
         $this->assertStringContainsString('2x Arepa Reina Pepiada', $texto);
-        $this->assertStringContainsString('>>> LLEVAR', $texto);
-        $this->assertStringNotContainsString('>>> AQUI', $texto);
+        $this->assertStringContainsString('> Llevar', $texto);
     }
 
     public function test_dos_ediciones_seguidas_no_repite_lo_ya_anotado(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 1],
         ]);
 
         $arepa = $this->linea($comanda->comandaDetalles()->firstOrFail());
 
         // Primera edición: llega un refresco.
-        $this->editar($comanda, [$arepa, ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']]);
+        $this->editar($comanda, [$arepa, ['producto_id' => $this->refresco->id, 'cantidad' => 1]]);
         $this->assertSame(2, Impresion::count());
 
         $refresco = $comanda->fresh()->comandaDetalles->firstWhere('producto_id', $this->refresco->id);
@@ -262,7 +259,7 @@ class AdicionalCocinaTest extends TestCase
         Configuracion::guardar('impresora_puerto', '/dev/no-hay-impresora');
 
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 1],
         ]);
 
         $this->assertSame('error', Impresion::oldest('id')->firstOrFail()->estado);
@@ -271,7 +268,7 @@ class AdicionalCocinaTest extends TestCase
 
         $respuesta = $this->editar($comanda, [
             $this->linea($detalle),
-            ['producto_id' => $this->refresco->id, 'cantidad' => 3, 'tipo_entrega' => 'delivery', 'nota' => 'Bien frío'],
+            ['producto_id' => $this->refresco->id, 'cantidad' => 3, 'nota' => 'Bien frío'],
         ]);
 
         $adicional = Impresion::latest('id')->firstOrFail();
@@ -284,12 +281,12 @@ class AdicionalCocinaTest extends TestCase
     public function test_el_adicional_no_lleva_precios_ni_telefono(): void
     {
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 1],
         ]);
 
         $this->editar($comanda, [
             $this->linea($comanda->comandaDetalles()->firstOrFail()),
-            ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+            ['producto_id' => $this->refresco->id, 'cantidad' => 1],
         ]);
 
         $texto = $this->cola->texto(Impresion::latest('id')->firstOrFail());
@@ -306,7 +303,7 @@ class AdicionalCocinaTest extends TestCase
         Configuracion::guardar('impresora_puerto', '/dev/no-hay-impresora');
 
         $comanda = $this->crear([
-            ['producto_id' => $this->arepa->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+            ['producto_id' => $this->arepa->id, 'cantidad' => 1],
         ]);
 
         $antes = Impresion::count();

@@ -5,9 +5,10 @@ window.Alpine = Alpine;
 /**
  * POS de toma de pedido.
  *
- * Cada línea del carrito mantiene su propio tipo de entrega y nota (FR-005,
- * FR-006, FR-008). El precio se congela al agregar el producto y el backend
- * vuelve a congelarlo al guardar (ComandaService).
+ * El delivery es global para la comanda y cada línea del carrito mantiene
+ * solo su nota libre (FR-005, FR-006, FR-008). El precio se congela al
+ * agregar el producto y el backend vuelve a congelarlo al guardar
+ * (ComandaService).
  */
 Alpine.data('posApp', (config) => ({
     productos: config.productos ?? [],
@@ -19,6 +20,7 @@ Alpine.data('posApp', (config) => ({
     clienteId: '',
     nombreTemporal: '',
     telefono: '',
+    esDelivery: false,
     notas: '',
     enviando: false,
 
@@ -66,10 +68,6 @@ Alpine.data('posApp', (config) => ({
         return this.totalUsd * config.tasa;
     },
 
-    get hayDelivery() {
-        return this.carrito.some((linea) => linea.tipo_entrega === 'delivery');
-    },
-
     get puedeGuardar() {
         if (this.enviando || this.carrito.length === 0) {
             return false;
@@ -79,7 +77,7 @@ Alpine.data('posApp', (config) => ({
             return false;
         }
 
-        if (this.hayDelivery && this.telefono.trim() === '') {
+        if (this.esDelivery && this.telefono.trim() === '') {
             return false;
         }
 
@@ -100,7 +98,6 @@ Alpine.data('posApp', (config) => ({
             nombre: producto.nombre,
             precio_usd: Number(producto.precio_usd),
             cantidad: 1,
-            tipo_entrega: 'comer_aqui',
             nota: '',
         });
     },
@@ -128,6 +125,7 @@ Alpine.data('posApp', (config) => ({
         this.clienteId = '';
         this.nombreTemporal = '';
         this.telefono = '';
+        this.esDelivery = false;
         this.notas = '';
     },
 
@@ -150,18 +148,18 @@ Alpine.data('posApp', (config) => ({
         const payload = {
             cliente_id: this.clienteId || null,
             nombre_cliente_temporal: this.clienteId ? null : this.nombreTemporal.trim(),
-            telefono_delivery: this.telefono.trim() || null,
+            es_delivery: this.esDelivery,
+            telefono_delivery: this.esDelivery ? (this.telefono.trim() || null) : null,
             notas_generales: this.notas.trim() || null,
             lineas: this.carrito.map((linea) => ({
                 producto_id: linea.producto_id,
                 cantidad: linea.cantidad,
-                tipo_entrega: linea.tipo_entrega,
                 nota: linea.nota.trim() || null,
             })),
         };
 
         const resumen = this.carrito.map((linea) =>
-            `${linea.cantidad}× ${linea.nombre} (${linea.tipo_entrega === 'comer_aqui' ? 'Aquí' : linea.tipo_entrega})`
+            `${linea.cantidad}× ${linea.nombre}`
         ).join('<br>');
         const cliente = this.clienteId
             ? (this.clientes.find((c) => String(c.id) === String(this.clienteId))?.nombre ?? '')
@@ -170,6 +168,7 @@ Alpine.data('posApp', (config) => ({
         const confirmacion = await window.Swal.fire({
             title: '¿Crear la comanda?',
             html: '<div class="text-start"><strong>Cliente:</strong> ' + (cliente || 'Sin cliente') +
+                (this.esDelivery ? '<br><strong>Delivery:</strong> ' + this.telefono.trim() : '') +
                 '<br><strong>Productos:</strong><br>' + resumen +
                 '<hr class="my-2"><strong>Total:</strong> ' + this.formatoUsd(this.totalUsd) +
                 ' / ' + this.formatoBs(this.totalBs) + '</div>',

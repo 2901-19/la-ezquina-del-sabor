@@ -77,8 +77,8 @@ class TicketDocumentoTest extends TestCase
             'nombre_cliente_temporal' => 'Pedro Pérez',
             'notas_generales' => 'Sin ají',
             'lineas' => [
-                ['producto_id' => $producto->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar', 'nota' => 'sin cebolla'],
-                ['producto_id' => $producto->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+                ['producto_id' => $producto->id, 'cantidad' => 2, 'nota' => 'sin cebolla'],
+                ['producto_id' => $producto->id, 'cantidad' => 1],
             ],
         ])->assertStatus(200);
 
@@ -126,7 +126,7 @@ class TicketDocumentoTest extends TestCase
         $respuesta = $this->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Combo',
             'lineas' => [
-                ['producto_id' => $combo->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui'],
+                ['producto_id' => $combo->id, 'cantidad' => 2],
             ],
         ])->assertStatus(200)->json();
 
@@ -153,8 +153,6 @@ class TicketDocumentoTest extends TestCase
             'Pedro Pérez',
             'Hamburguesa de pollo',
             'sin cebolla',
-            'LLEVAR',
-            'AQUI',
             'Sin ají',
         ] as $fragmento) {
             $this->assertStringContainsString($fragmento, $texto, "falta en el texto: {$fragmento}");

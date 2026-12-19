@@ -250,7 +250,7 @@ Forma por **curvas contextuales** sobre superficies lienzo: radios no uniformes,
 - **Topbar (de entorno, no navegación):** fecha, tasa BCV (chip, ver Chips), jornada (pill), usuario. Mobile: sidebar se oculta y abre offcanvas.
 
 ### Signature: Tarjeta de comanda (kanban / cocina)
-La unidad más importante de la cocina: número grande Display (N.° de comanda), cliente y tiempo arriba, lista de productos con badge de tipo de entrega, notas resaltadas en `warn-soft` (ej. "sin cebolla") y el carril izquierdo de 3px del color del estado. Foco máximo en la columna "Montar".
+La unidad más importante de la cocina: número grande Display (N.° de comanda), cliente y tiempo arriba, badge global `DELIVERY` cuando aplica, lista de productos con notas resaltadas en `warn-soft` (ej. "sin cebolla", "Comer aquí") y el carril izquierdo de 3px del color del estado. Foco máximo en la columna "Montar".
 
 ## Do's and Don'ts
 

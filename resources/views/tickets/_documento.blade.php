@@ -46,7 +46,13 @@
 
         @case('item')
             <div class="row">
-                <span>@if ($linea['cantidad'] !== null)<strong>{{ $linea['cantidad'] }}x</strong> @endif{{ $linea['texto'] }}</span>
+                <span>
+                    @if (! empty($linea['negrita']))
+                        <strong>@if ($linea['cantidad'] !== null){{ $linea['cantidad'] }}x @endif{{ $linea['texto'] }}</strong>
+                    @else
+                        @if ($linea['cantidad'] !== null)<strong>{{ $linea['cantidad'] }}x</strong> @endif{{ $linea['texto'] }}
+                    @endif
+                </span>
                 @if ($linea['monto'] !== null)
                     <span>{{ $linea['monto'] }}</span>
                 @elseif ($linea['etiqueta'] !== null)

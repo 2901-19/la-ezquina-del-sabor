@@ -84,7 +84,6 @@ class AuditoriaTest extends TestCase
             'producto_id' => $producto->id,
             'cantidad' => 1,
             'precio_unitario_usd' => $total,
-            'tipo_entrega' => 'llevar',
             'entregado' => true,
         ]);
 

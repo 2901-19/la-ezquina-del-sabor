@@ -245,7 +245,6 @@ class PapeleraTest extends TestCase
             'producto_id' => $producto->id,
             'cantidad' => 1,
             'precio_unitario_usd' => 1.75,
-            'tipo_entrega' => 'llevar',
         ]);
 
         $producto->delete();

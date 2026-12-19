@@ -50,19 +50,19 @@ El sistema cubrirá la operación completa del negocio: apertura/cierre de jorna
 
 ## 2.2 Módulo de Comandas
 
-**FR-005 Creación de comanda.** El recepcionista podrá crear una comanda capturando datos del cliente (nombre y descripción), los productos ordenados (cantidad, nombre y tipo de entrega por producto), notas opcionales y, en caso de entrega tipo delivery, el número telefónico del cliente.
+**FR-005 Creación de comanda.** El recepcionista podrá crear una comanda capturando datos del cliente (nombre y descripción), los productos ordenados (cantidad, nombre y nota por producto), notas opcionales y, en caso de marcar la comanda como delivery, el número telefónico del cliente.
 
-**FR-006 Tipos de entrega por producto.** Cada producto de la comanda tendrá un tipo de entrega: 'Comer aquí', 'Llevar' o 'Delivery'. Cada línea del detalle puede tener un tipo de entrega distinto dentro de la misma comanda.
+**FR-006 Delivery global y notas por producto.** El delivery se registra de forma global para la comanda, no por producto; si la comanda es delivery se exigirá el teléfono del cliente. El consumo (comer aquí o llevar) y las indicaciones especiales de preparación se registran en la nota libre de cada producto.
 
 **FR-007 Número de comanda contador.** Cada comanda tendrá un número correlativo generado por un contador (no la ID de la base de datos). Este contador se reiniciará al cierre de cada jornada laboral.
 
 **FR-008 Notas por producto.** El sistema permitirá agregar notas a productos específicos de la comanda para indicar excepciones a la receta (por ejemplo: 'sin cebolla').
 
-**FR-009 Impresión de comanda.** El sistema permitirá imprimir la comanda en impresora térmica de cocina para que los cocineros lleven el orden de preparación. La impresión incluirá: nombre del cliente, descripción, número de comanda, y el detalle de productos (cantidad, nombre y tipo de entrega), notas y teléfono en caso de delivery.
+**FR-009 Impresión de comanda.** El sistema permitirá imprimir la comanda en impresora térmica de cocina para que los cocineros lleven el orden de preparación. La impresión incluirá: nombre del cliente, descripción, número de comanda, y el detalle de productos (cantidad, nombre y nota por producto); si la comanda es delivery, incluirá también la indicación de delivery y el teléfono del cliente.
 
 **FR-010 Estados de la comanda.** La comanda tendrá estados: 'Montar' (orden en preparación), 'Entrega' (en proceso de entrega) y 'Cobrar' (pendiente de cobro). La comanda podrá pasar por estos estados en el flujo definido por el negocio.
 
-**FR-011 Entrega parcial por producto.** El sistema permitirá marcar la entrega de productos de forma parcial e individual dentro de la comanda (ej: entregar los primeros dos productos 'Comer aquí' y dejar pendiente el de 'Llevar' para el final).
+**FR-011 Entrega parcial por producto.** El sistema permitirá marcar la entrega de productos de forma parcial e individual dentro de la comanda (ej: entregar primero los productos para comer aquí y dejar pendiente el resto para el final).
 
 **FR-012 Cobro en cualquier momento.** El pago de una comanda se podrá registrar en cualquier momento del flujo: al montar la orden o al completar la entrega total, según lo decida el recepcionista.
 

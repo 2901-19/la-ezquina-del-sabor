@@ -187,7 +187,7 @@ class ProductoCrudTest extends TestCase
         $producto = Producto::create(['nombre' => 'Hamburguesa', 'tipo_precio' => 'definido', 'precio_usd' => 5.00, 'es_combo' => false, 'activo' => true]);
         $jornada = Jornada::create(['fecha_apertura' => now(), 'usuario_apertura_id' => $this->user->id, 'monto_inicial' => 0, 'estado' => 'abierta']);
         $comanda = Comanda::create(['jornada_id' => $jornada->id, 'usuario_id' => $this->user->id, 'tasa_bcv_aplicada' => 818.00, 'numero_correlativo_diario' => 1, 'estado_comanda' => 'montar', 'total_usd' => 5.00, 'total_ve' => 4090.00]);
-        ComandaDetalle::create(['comanda_id' => $comanda->id, 'producto_id' => $producto->id, 'cantidad' => 1, 'precio_unitario_usd' => 5.00, 'tipo_entrega' => 'comer_aqui']);
+        ComandaDetalle::create(['comanda_id' => $comanda->id, 'producto_id' => $producto->id, 'cantidad' => 1, 'precio_unitario_usd' => 5.00]);
 
         $response = $this->actingAs($this->user)->deleteJson('/catalogo/productos/'.$producto->id);
 

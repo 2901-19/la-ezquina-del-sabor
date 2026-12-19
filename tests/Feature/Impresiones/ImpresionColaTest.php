@@ -80,7 +80,7 @@ class ImpresionColaTest extends TestCase
         $this->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Pedro Pérez',
             'lineas' => [
-                ['producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $this->producto->id, 'cantidad' => 2],
             ],
         ])->assertStatus(200);
 
@@ -132,7 +132,6 @@ class ImpresionColaTest extends TestCase
         $this->comanda->comandaDetalles()->create([
             'producto_id' => $this->producto->id,
             'cantidad' => 1,
-            'tipo_entrega' => 'comer_aqui',
             'precio_unitario_usd' => 9.99,
         ]);
 

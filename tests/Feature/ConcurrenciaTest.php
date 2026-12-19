@@ -72,7 +72,7 @@ class ConcurrenciaTest extends TestCase
         for ($i = 0; $i < $total; $i++) {
             $service->crearComandaConLineas(
                 ['usuario_id' => $this->user->id, 'nombre_cliente_temporal' => 'Mesa '.$i],
-                [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']],
+                [['producto_id' => $this->producto->id, 'cantidad' => 1]],
             );
         }
 
@@ -91,7 +91,7 @@ class ConcurrenciaTest extends TestCase
         $service = app(ComandaService::class);
 
         $data = ['usuario_id' => $this->user->id, 'nombre_cliente_temporal' => 'Mesa'];
-        $lineas = [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']];
+        $lineas = [['producto_id' => $this->producto->id, 'cantidad' => 1]];
 
         $service->crearComandaConLineas($data, $lineas);
         $segunda = $service->crearComandaConLineas($data, $lineas);

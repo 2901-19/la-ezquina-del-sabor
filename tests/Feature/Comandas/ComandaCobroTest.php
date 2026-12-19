@@ -76,7 +76,7 @@ class ComandaCobroTest extends TestCase
     {
         $payload = [
             'lineas' => [
-                ['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'comer_aqui'],
+                ['producto_id' => $this->producto->id, 'cantidad' => 1],
             ],
         ];
 
@@ -293,7 +293,7 @@ class ComandaCobroTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Hoy',
-            'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar']],
+            'lineas' => [['producto_id' => $this->producto->id, 'cantidad' => 1]],
         ])->assertStatus(200);
 
         // Fecha explícita para no depender del default de la BD (zona horaria).

@@ -80,13 +80,14 @@ class AutoimpresionComandaTest extends TestCase
         return mb_convert_encoding(str_replace("\n\r", "\n", $sinComandos), 'UTF-8', 'CP850');
     }
 
-    private function crear(string $tipoEntrega = 'comer_aqui'): array
+    private function crear(bool $esDelivery = false): array
     {
         return $this->postJson('/comandas', array_filter([
             'nombre_cliente_temporal' => 'Mesa 6',
-            'telefono_delivery' => $tipoEntrega === 'delivery' ? '0414-1234567' : null,
+            'es_delivery' => $esDelivery,
+            'telefono_delivery' => $esDelivery ? '0414-1234567' : null,
             'lineas' => [
-                ['producto_id' => $this->producto->id, 'cantidad' => 2, 'tipo_entrega' => $tipoEntrega],
+                ['producto_id' => $this->producto->id, 'cantidad' => 2],
             ],
         ]))->assertStatus(200)->json();
     }
@@ -124,7 +125,6 @@ class AutoimpresionComandaTest extends TestCase
 
             $this->assertStringContainsString('COMANDA #001', $papel);
             $this->assertStringContainsString('2x Arepa Reina Pepiada', $papel);
-            $this->assertStringContainsString('>>> AQUI', $papel);
         } finally {
             @unlink($puerto);
         }
@@ -148,7 +148,7 @@ class AutoimpresionComandaTest extends TestCase
     {
         $this->canal('serie', ['impresora_puerto' => '/dev/la-mpt-ii-no-esta-conectada']);
 
-        $respuesta = $this->crear('llevar');
+        $respuesta = $this->crear();
 
         $this->assertSame(200, $respuesta['success'] ? 200 : 500);
         $this->assertSame('error', $respuesta['data']['impresion']['estado']);
@@ -202,11 +202,12 @@ class AutoimpresionComandaTest extends TestCase
     {
         $this->canal('ninguna');
 
-        $this->crear('delivery');
+        $this->crear(true);
 
         $texto = $this->tickets->textoDocumento($this->cola->documento(Impresion::sole()));
 
-        $this->assertStringContainsString('>>> DELIVERY', $texto);
+        $this->assertStringContainsString('Entrega: DELIVERY', $texto);
+        $this->assertStringContainsString('Telf: 0414-1234567', $texto);
         $this->assertStringNotContainsString('Bs', $texto);
         $this->assertStringNotContainsString('$', $texto);
         $this->assertStringNotContainsString('TOTAL', $texto);

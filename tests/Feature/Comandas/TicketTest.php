@@ -64,10 +64,11 @@ class TicketTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/comandas', [
             'nombre_cliente_temporal' => 'Pedro Pérez',
+            'es_delivery' => true,
             'telefono_delivery' => '0414-1234567',
             'notas_generales' => 'Entregar rápido',
             'lineas' => [
-                ['producto_id' => $producto->id, 'cantidad' => 2, 'tipo_entrega' => 'delivery', 'nota' => 'sin cebolla'],
+                ['producto_id' => $producto->id, 'cantidad' => 2, 'nota' => 'sin cebolla'],
             ],
         ])->assertStatus(200);
 
@@ -84,20 +85,21 @@ class TicketTest extends TestCase
             ->assertSee('Hamburguesa')
             ->assertSee('sin cebolla')
             ->assertSee('Entregar rápido')
-            ->assertSee('DELIVERY');
+            ->assertSee('DELIVERY')
+            ->assertSee('0414-1234567');
     }
 
-    /**
-     * Decisión 4 del plan de impresión: la comanda de cocina no lleva teléfono
-     * ni precios. Excepción documentada a FR-009 (docs/plan_impresion.md §2.13).
-     */
-    public function test_la_comanda_de_cocina_no_lleva_telefono_ni_precios(): void
+    public function test_la_comanda_de_cocina_sin_delivery_no_lleva_telefono_ni_entrega(): void
     {
+        $this->comanda->update(['es_delivery' => false, 'telefono_delivery' => null]);
+
         $texto = $this->actingAs($this->user)
             ->get("/comandas/{$this->comanda->id}/ticket?formato=texto")
             ->getContent();
 
         $this->assertStringNotContainsString('0414-1234567', $texto);
+        $this->assertStringNotContainsString('DELIVERY', $texto);
+        $this->assertStringNotContainsString('Telf:', $texto);
         $this->assertStringNotContainsString('$', $texto);
         $this->assertStringNotContainsString('TOTAL', $texto);
     }
@@ -144,9 +146,11 @@ class TicketTest extends TestCase
 
         $texto = $response->getContent();
         $this->assertStringContainsString('COMANDA #001', $texto);
-        $this->assertStringContainsString('>>> DELIVERY', $texto);
+        $this->assertStringContainsString('Entrega: DELIVERY', $texto);
+        $this->assertStringContainsString('Telf: 0414-1234567', $texto);
         $this->assertStringContainsString('2x Hamburguesa', $texto);
         $this->assertStringContainsString('> sin cebolla', $texto);
+        $this->assertStringNotContainsString('>>>', $texto);
 
         foreach (explode("\n", trim($texto)) as $linea) {
             $this->assertLessThanOrEqual(app(TicketService::class)->ancho(), mb_strlen($linea));

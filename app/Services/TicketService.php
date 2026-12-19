@@ -8,7 +8,6 @@ use App\Models\Configuracion;
 use App\Models\Pago;
 use App\Services\Impresion\LayoutDocumento;
 use App\Services\Impresion\RendererEscpos;
-use Illuminate\Database\Eloquent\Collection;
 
 class TicketService
 {
@@ -77,24 +76,23 @@ class TicketService
             ->destacado('COMANDA #'.$this->numero($comanda))
             ->subtitulo($this->horaCorta($comanda))
             ->meta('Cliente', $this->cliente($comanda))
-            ->meta('Referencia', $comanda->descripcion_cliente)
-            ->separador(true);
+            ->meta('Referencia', $comanda->descripcion_cliente);
 
-        $detalles = $comanda->comandaDetalles;
+        if ($comanda->es_delivery) {
+            $documento->meta('Entrega', 'DELIVERY')
+                ->meta('Telf', $comanda->telefono_delivery);
+        }
 
-        foreach ($this->tiposEnOrden($detalles) as $tipo => $lineas) {
-            $documento
-                ->bloque($this->etiquetaCocina($tipo))
-                ->separador();
+        $documento->separador(true);
 
-            foreach ($lineas as $detalle) {
-                $documento->item(
-                    $this->nombreProducto($detalle),
-                    cantidad: (int) $detalle->cantidad,
-                    nota: $detalle->nota_producto,
-                    referencia: ['detalle_id' => (int) $detalle->id, 'tipo_entrega' => (string) $detalle->tipo_entrega],
-                );
-            }
+        foreach ($comanda->comandaDetalles as $detalle) {
+            $documento->item(
+                $this->nombreProducto($detalle),
+                cantidad: (int) $detalle->cantidad,
+                nota: $detalle->nota_producto,
+                negrita: true,
+                referencia: ['detalle_id' => (int) $detalle->id],
+            );
         }
 
         return $documento
@@ -112,68 +110,34 @@ class TicketService
      */
     public function documentoAdicional(Comanda $comanda, array $pendientes): DocumentoTicket
     {
-        $agrupadas = [];
-
-        foreach ($pendientes as $pendiente) {
-            $detalle = $pendiente['detalle'];
-            $agrupadas[(string) $detalle->tipo_entrega][] = $pendiente;
-        }
-
         $documento = (new DocumentoTicket)
             ->ancho($this->ancho())
             ->separador('astros')
             ->titulo('ADICIONAL · COMANDA #'.$this->numero($comanda))
             ->separador('astros')
-            ->meta('Hora', $this->horaCorta($comanda));
+            ->meta('Hora', $this->horaCorta($comanda))
+            ->meta('Cliente', $this->cliente($comanda));
 
-        foreach (['comer_aqui', 'llevar', 'delivery'] as $tipo) {
-            if (! isset($agrupadas[$tipo])) {
-                continue;
-            }
+        if ($comanda->es_delivery) {
+            $documento->meta('Entrega', 'DELIVERY')
+                ->meta('Telf', $comanda->telefono_delivery);
+        }
 
-            $documento->separador()->bloque($this->etiquetaCocina($tipo))->separador();
+        $documento->separador();
 
-            foreach ($agrupadas[$tipo] as $pendiente) {
-                $detalle = $pendiente['detalle'];
+        foreach ($pendientes as $pendiente) {
+            $detalle = $pendiente['detalle'];
 
-                $documento->item(
-                    $this->nombreProducto($detalle),
-                    cantidad: (int) $pendiente['cantidad'],
-                    nota: $detalle->nota_producto,
-                    referencia: ['detalle_id' => (int) $detalle->id, 'tipo_entrega' => $tipo],
-                );
-            }
+            $documento->item(
+                $this->nombreProducto($detalle),
+                cantidad: (int) $pendiente['cantidad'],
+                nota: $detalle->nota_producto,
+                negrita: true,
+                referencia: ['detalle_id' => (int) $detalle->id],
+            );
         }
 
         return $documento->separador('astros')->corte();
-    }
-
-    /**
-     * Agrupa las líneas por tipo de consumo en el orden en que cocina las
-     * prepara: lo de la casa primero, luego para llevar y al final el delivery.
-     *
-     * @param  Collection<int, ComandaDetalle>  $detalles
-     * @return array<string, list<ComandaDetalle>>
-     */
-    private function tiposEnOrden($detalles): array
-    {
-        $orden = ['comer_aqui', 'llevar', 'delivery'];
-        $agrupados = [];
-
-        foreach ($detalles as $detalle) {
-            $agrupados[(string) $detalle->tipo_entrega][] = $detalle;
-        }
-
-        $ordenados = [];
-
-        foreach ($orden as $tipo) {
-            if (isset($agrupados[$tipo])) {
-                $ordenados[$tipo] = $agrupados[$tipo];
-                unset($agrupados[$tipo]);
-            }
-        }
-
-        return $ordenados + $agrupados;
     }
 
     private function horaCorta(Comanda $comanda): string
@@ -434,16 +398,6 @@ class TicketService
      * Etiquetas que lee cocina (decisión 15 del plan de impresión): sin tilde y
      * en el orden del glosario del local.
      */
-    public function etiquetaCocina(string $tipo): string
-    {
-        return match ($tipo) {
-            'comer_aqui' => 'AQUI',
-            'llevar' => 'LLEVAR',
-            'delivery' => 'DELIVERY',
-            default => $tipo,
-        };
-    }
-
     /** Número impreso del documento (renueva cada jornada). */
     public function numero(Comanda $comanda): string
     {

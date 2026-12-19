@@ -70,8 +70,8 @@ class ComandaCrudTest extends TestCase
         return array_merge([
             'nombre_cliente_temporal' => 'Cliente de paso',
             'lineas' => [
-                ['producto_id' => $this->hamburguesa->id, 'cantidad' => 2, 'tipo_entrega' => 'comer_aqui', 'nota' => 'sin cebolla'],
-                ['producto_id' => $this->refresco->id, 'cantidad' => 1, 'tipo_entrega' => 'llevar'],
+                ['producto_id' => $this->hamburguesa->id, 'cantidad' => 2, 'nota' => 'sin cebolla'],
+                ['producto_id' => $this->refresco->id, 'cantidad' => 1],
             ],
         ], $overrides);
     }
@@ -95,8 +95,9 @@ class ComandaCrudTest extends TestCase
         $this->assertSame('10020.50', $comanda->total_ve);
         $this->assertSame(2, $comanda->comandaDetalles->count());
         $this->assertTrue(
-            $comanda->comandaDetalles->contains(fn ($detalle) => $detalle->tipo_entrega === 'comer_aqui' && $detalle->nota_producto === 'sin cebolla')
+            $comanda->comandaDetalles->contains(fn ($detalle) => $detalle->nota_producto === 'sin cebolla')
         );
+        $this->assertFalse($comanda->es_delivery);
     }
 
     public function test_correlativo_es_incremental_y_no_se_reutiliza_al_borrar(): void
@@ -173,8 +174,7 @@ class ComandaCrudTest extends TestCase
 
     public function test_delivery_exige_telefono(): void
     {
-        $payload = $this->payload();
-        $payload['lineas'][1]['tipo_entrega'] = 'delivery';
+        $payload = $this->payload(['es_delivery' => true]);
 
         $this->actingAs($this->user)
             ->postJson('/comandas', $payload)
@@ -184,23 +184,26 @@ class ComandaCrudTest extends TestCase
 
     public function test_delivery_con_telefono_se_guarda(): void
     {
-        $payload = $this->payload(['telefono_delivery' => '0414-1234567']);
-        $payload['lineas'][1]['tipo_entrega'] = 'delivery';
+        $payload = $this->payload([
+            'es_delivery' => true,
+            'telefono_delivery' => '0414-1234567',
+        ]);
 
         $this->actingAs($this->user)->postJson('/comandas', $payload)->assertStatus(200);
 
-        $this->assertSame('0414-1234567', Comanda::firstOrFail()->telefono_delivery);
+        $comanda = Comanda::firstOrFail();
+        $this->assertTrue($comanda->es_delivery);
+        $this->assertSame('0414-1234567', $comanda->telefono_delivery);
     }
 
-    public function test_tipo_de_entrega_invalido_falla(): void
+    public function test_es_delivery_invalido_falla(): void
     {
-        $payload = $this->payload();
-        $payload['lineas'][0]['tipo_entrega'] = 'para_llevar';
+        $payload = $this->payload(['es_delivery' => 'tal vez']);
 
         $this->actingAs($this->user)
             ->postJson('/comandas', $payload)
             ->assertStatus(422)
-            ->assertJsonValidationErrors('lineas.0.tipo_entrega');
+            ->assertJsonValidationErrors('es_delivery');
     }
 
     public function test_producto_inexistente_falla(): void

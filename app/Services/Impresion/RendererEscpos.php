@@ -162,18 +162,19 @@ final class RendererEscpos
 
                 case 'item':
                     $texto = ($linea['cantidad'] !== null ? $linea['cantidad'].'x ' : '').(string) $linea['texto'];
+                    $negrita = (bool) ($linea['negrita'] ?? false);
 
                     if ($linea['etiqueta'] !== null) {
                         $texto .= ' ['.$linea['etiqueta'].']';
                     }
 
                     if ($linea['monto'] !== null) {
-                        $lineas[] = $this->filaFija($this->layout->fila($texto, (string) $linea['monto']), []);
+                        $lineas[] = $this->filaFija($this->layout->fila($texto, (string) $linea['monto']), ['negrita' => $negrita]);
                     } else {
                         foreach ($this->layout->envolver($texto) as $i => $parte) {
-                            $lineas[] = $i === 0 && $linea['cantidad'] !== null
+                            $lineas[] = $i === 0 && $linea['cantidad'] !== null && ! $negrita
                                 ? $this->filaCantidad((int) $linea['cantidad'], $parte)
-                                : $this->filaFija($parte, []);
+                                : $this->filaFija($parte, ['negrita' => $negrita]);
                         }
                     }
 

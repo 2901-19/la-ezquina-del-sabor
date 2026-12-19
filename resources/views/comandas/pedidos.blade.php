@@ -117,12 +117,21 @@
                     <label class="label" for="editarNotas">Notas generales</label>
                     <textarea id="editarNotas" class="textarea-brand" rows="2" maxlength="500"></textarea>
                 </div>
+                <div class="field mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="editarEsDelivery">
+                        <label class="form-check-label" for="editarEsDelivery">Delivery</label>
+                    </div>
+                </div>
+                <div class="field mb-3" id="editarTelefonoWrap" style="display:none;">
+                    <label class="label" for="editarTelefonoDelivery">Teléfono delivery <span class="req">*</span></label>
+                    <input type="tel" id="editarTelefonoDelivery" class="input-brand" maxlength="20">
+                </div>
                 <table class="table table-sm align-middle">
                     <thead>
                         <tr>
                             <th>Producto</th>
                             <th class="col-num" style="width:90px;">Cantidad</th>
-                            <th style="width:150px;">Entrega</th>
                             <th>Nota</th>
                             <th style="width:70px;"></th>
                         </tr>
@@ -172,15 +181,15 @@ const ENTREGA_LINEA_URL = (comandaId, lineaId) => '{{ url('/comandas') }}/' + co
 const ENTREGA_SHOW_URL = (id) => '{{ url('/comandas') }}/' + id + '/show';
 const REIMPRIMIR_URL = (id) => '{{ url('/comandas') }}/' + id + '/reimprimir';
 
-const ENTREGA_ETIQUETAS = { comer_aqui: 'Comer aquí', llevar: 'Llevar', delivery: 'Delivery' };
 const ENTREGA_SIGUIENTE = { montar: 'entrega', entrega: 'cobrar' };
 const ENTREGA_BOTON = { montar: 'Pasar a entrega', entrega: 'Listo para cobrar' };
 
 function pintarEntrega(comanda) {
     const numero = String(comanda.numero_correlativo_diario).padStart(3, '0');
     const cliente = (comanda.cliente && comanda.cliente.nombre) ? comanda.cliente.nombre : (comanda.nombre_cliente_temporal || 'Sin cliente');
+    const delivery = comanda.es_delivery ? ' · DELIVERY' : '';
 
-    document.getElementById('entregaTitle').textContent = 'Comanda #' + numero + ' · ' + cliente;
+    document.getElementById('entregaTitle').textContent = 'Comanda #' + numero + ' · ' + cliente + delivery;
 
     const lineas = (comanda.comanda_detalles || []).map((linea) => {
         const entregado = linea.entregado;
@@ -190,7 +199,6 @@ function pintarEntrega(comanda) {
 
         return '<tr>' +
             '<td>' + linea.cantidad + '× ' + (linea.producto ? linea.producto.nombre : '—') + '</td>' +
-            '<td>' + (ENTREGA_ETIQUETAS[linea.tipo_entrega] || linea.tipo_entrega) + '</td>' +
             '<td>' + (linea.nota_producto || '—') + '</td>' +
             '<td class="text-end">' + boton + '</td>' +
             '</tr>';
@@ -199,7 +207,7 @@ function pintarEntrega(comanda) {
     const siguiente = ENTREGA_SIGUIENTE[comanda.estado_comanda];
 
     document.getElementById('entregaBody').innerHTML =
-        '<table class="table"><thead><tr><th>Producto</th><th>Entrega</th><th>Nota</th><th></th></tr></thead>' +
+        '<table class="table"><thead><tr><th>Producto</th><th>Nota</th><th></th></tr></thead>' +
         '<tbody>' + lineas + '</tbody></table>' +
         (siguiente
             ? '<div class="d-flex justify-content-end gap-2"><button type="button" class="btn-primary-brand" data-mover-estado="' + siguiente + '" data-comanda="' + comanda.id + '">' + ENTREGA_BOTON[comanda.estado_comanda] + '</button></div>'
@@ -515,6 +523,9 @@ async function abrirEdicion(id) {
 
     document.getElementById('editarComandaTitle').textContent = 'Editar comanda #' + String(comanda.numero_correlativo_diario).padStart(3, '0');
     document.getElementById('editarNotas').value = comanda.notas_generales || '';
+    document.getElementById('editarEsDelivery').checked = !!comanda.es_delivery;
+    document.getElementById('editarTelefonoDelivery').value = comanda.telefono_delivery || '';
+    document.getElementById('editarTelefonoWrap').style.display = comanda.es_delivery ? '' : 'none';
 
     const body = document.getElementById('editarLineasBody');
     body.innerHTML = '';
@@ -523,12 +534,12 @@ async function abrirEdicion(id) {
     window.openModal('modalEditarComanda');
 }
 
+document.getElementById('editarEsDelivery')?.addEventListener('change', function () {
+    document.getElementById('editarTelefonoWrap').style.display = this.checked ? '' : 'none';
+});
+
 function pintarLineaEdicion(linea, indice) {
     const entregado = !!linea.entregado;
-    const opciones = Object.keys(ENTREGA_ETIQUETAS).map(function (tipo) {
-        const sel = tipo === linea.tipo_entrega ? ' selected' : '';
-        return '<option value="' + tipo + '"' + sel + '>' + ENTREGA_ETIQUETAS[tipo] + '</option>';
-    }).join('');
 
     const tr = document.createElement('tr');
     tr.dataset.lineaId = linea.id || '';
@@ -539,7 +550,6 @@ function pintarLineaEdicion(linea, indice) {
         <td>${linea.producto ? linea.producto.nombre : (linea.producto_nombre || 'Producto')}
             ${entregado ? '<span class="badge-estado pagado ms-2">Entregado</span>' : ''}</td>
         <td><input type="number" class="input-brand editar-cantidad" min="1" max="99" value="${linea.cantidad}" ${entregado ? 'disabled' : ''}></td>
-        <td><select class="select-brand editar-tipo" ${entregado ? 'disabled' : ''}>${opciones}</select></td>
         <td><input type="text" class="input-brand editar-nota" maxlength="255" value="${(linea.nota_producto || '').replace(/"/g, '&quot;')}" ${entregado ? 'disabled' : ''}></td>
         <td>${entregado ? '' : '<button type="button" class="icon-btn editar-quitar" title="Quitar"><i class="bi bi-trash3"></i></button>'}</td>
     `;
@@ -556,7 +566,6 @@ document.getElementById('editarAgregar')?.addEventListener('click', function () 
         producto_id: Number(select.value),
         producto: { id: Number(select.value), nombre: opcion.textContent.trim() },
         cantidad: 1,
-        tipo_entrega: 'comer_aqui',
         nota_producto: null,
         precio_unitario_usd: Number(opcion.dataset.precio || 0),
         entregado: false,
@@ -579,7 +588,6 @@ document.getElementById('editarGuardar')?.addEventListener('click', async functi
             id: tr.dataset.lineaId ? Number(tr.dataset.lineaId) : null,
             producto_id: Number(tr.dataset.productoId),
             cantidad: cantidad,
-            tipo_entrega: tr.querySelector('.editar-tipo')?.value || 'comer_aqui',
             nota: tr.querySelector('.editar-nota')?.value || null,
         };
     });
@@ -600,6 +608,10 @@ document.getElementById('editarGuardar')?.addEventListener('click', async functi
         },
         body: JSON.stringify({
             notas_generales: document.getElementById('editarNotas').value || null,
+            es_delivery: document.getElementById('editarEsDelivery').checked,
+            telefono_delivery: document.getElementById('editarEsDelivery').checked
+                ? (document.getElementById('editarTelefonoDelivery').value.trim() || null)
+                : null,
             lineas: lineas,
         }),
     });
