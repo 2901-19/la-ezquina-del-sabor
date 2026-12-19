@@ -3,39 +3,128 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - La Esquina del Sabor</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @stack('styles')
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+    <title>Iniciar sesión — La Esquina del Sabor</title>
+    @vite('resources/css/app.css')
 </head>
-<body style="background: #f5f1ea; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0;">
-    <div style="display: flex; max-width: 900px; width: 100%; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
-        <div style="flex: 1; background: #e86a17; padding: 48px; color: #fff; display: flex; flex-direction: column; justify-content: center;">
-            <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; margin-bottom: 16px;">La Esquina<br>del Sabor</h1>
-            <p style="font-size: 16px; opacity: 0.9;">Calor, orden y sabor: la cocina que nunca se detiene</p>
-        </div>
-        <div style="flex: 1; padding: 48px;">
-            <h2 style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; margin-bottom: 8px;">Bienvenido</h2>
-            <p style="color: #7a7066; margin-bottom: 32px;">Inicia sesión para continuar</p>
-            <form action="{{ route('login.post') }}" method="POST">
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-brand" aria-label="La Esquina del Sabor">
+            <div class="login-brand-top">
+                <span class="login-logo" aria-hidden="true"><i class="bi bi-shop"></i></span>
+                <span class="login-eyebrow">Sistema de gestión</span>
+            </div>
+
+            <div class="login-brand-copy">
+                <h1 class="login-title">La Esquina<br><span>del Sabor</span></h1>
+                <p class="login-tagline">Calor, orden y sabor: la cocina que nunca se detiene.</p>
+            </div>
+
+            <ul class="login-brand-foot" aria-label="Módulos del sistema">
+                <li>Comandas</li>
+                <li>Cocina</li>
+                <li>Caja</li>
+            </ul>
+        </section>
+
+        <section class="login-card">
+            <div class="login-card-head">
+                <div class="page-eyebrow">Acceso</div>
+                <h2>Bienvenido</h2>
+                <p class="login-card-sub">Inicia sesión para continuar.</p>
+            </div>
+
+            @if ($errors->any())
+                <div class="login-alert" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <div>
+                        <strong>No pudimos iniciar sesión</strong>
+                        <span>{{ $errors->first() }}</span>
+                    </div>
+                </div>
+            @endif
+
+            <form id="loginForm" action="{{ route('login.post') }}" method="POST">
                 @csrf
-                <div style="margin-bottom: 20px;">
-                    <label style="display:block; font-weight: 600; margin-bottom: 6px; font-size: 14px;">Usuario</label>
-                    <input type="text" name="username" value="{{ old('username') }}" required style="width: 100%; padding: 10px 14px; border: 1px solid #ddd4c7; border-radius: 8px; font-size: 15px; box-sizing: border-box;">
+
+                <div class="login-field">
+                    <label for="username" class="form-label-brand">Usuario</label>
+                    <div class="login-input-wrap">
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        <input
+                            id="username"
+                            class="input-brand login-input @error('username') is-invalid @enderror"
+                            type="text"
+                            name="username"
+                            value="{{ old('username') }}"
+                            placeholder="Tu usuario"
+                            required
+                            autofocus
+                            autocomplete="username"
+                            aria-invalid="{{ $errors->has('username') ? 'true' : 'false' }}"
+                        >
+                    </div>
                 </div>
-                <div style="margin-bottom: 24px;">
-                    <label style="display:block; font-weight: 600; margin-bottom: 6px; font-size: 14px;">Contraseña</label>
-                    <input type="password" name="password" required style="width: 100%; padding: 10px 14px; border: 1px solid #ddd4c7; border-radius: 8px; font-size: 15px; box-sizing: border-box;">
+
+                <div class="login-field">
+                    <label for="password" class="form-label-brand">Contraseña</label>
+                    <div class="login-input-wrap">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <input
+                            id="password"
+                            class="input-brand login-input login-input-password"
+                            type="password"
+                            name="password"
+                            placeholder="••••••••"
+                            required
+                            autocomplete="current-password"
+                        >
+                        <button
+                            type="button"
+                            class="login-toggle"
+                            id="togglePassword"
+                            aria-label="Mostrar contraseña"
+                            aria-pressed="false"
+                        >
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" style="width: 100%; padding: 12px; background: #e86a17; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer;">Iniciar Sesión</button>
+
+                <button type="submit" class="btn-primary-brand login-submit" id="loginSubmit">
+                    <span class="login-submit-label">Iniciar sesión</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    <span class="login-spinner" aria-hidden="true"></span>
+                </button>
             </form>
-        </div>
-    </div>
+        </section>
+    </main>
+
     <script>
-        @if($errors->any())
-            document.addEventListener('DOMContentLoaded', function() {
-                Swal.fire({icon:'error', title:'Error de acceso', text:{!! json_encode(implode("\n", $errors->all())) !!}});
-            });
-        @endif
+        (function () {
+            var password = document.getElementById('password');
+            var toggle = document.getElementById('togglePassword');
+            var form = document.getElementById('loginForm');
+            var submit = document.getElementById('loginSubmit');
+
+            if (password && toggle) {
+                toggle.addEventListener('click', function () {
+                    var mostrar = password.type === 'password';
+                    password.type = mostrar ? 'text' : 'password';
+                    toggle.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+                    toggle.setAttribute('aria-pressed', mostrar ? 'true' : 'false');
+                    toggle.querySelector('i').className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
+                    password.focus();
+                });
+            }
+
+            if (form && submit) {
+                form.addEventListener('submit', function () {
+                    submit.disabled = true;
+                    submit.classList.add('is-loading');
+                });
+            }
+        })();
     </script>
 </body>
 </html>
