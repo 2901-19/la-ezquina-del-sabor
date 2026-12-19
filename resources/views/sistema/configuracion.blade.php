@@ -106,10 +106,6 @@
                         <input type="text" id="impresora_puerto" name="impresora_puerto" class="form-control input-brand"
                             placeholder="COM3 o /dev/rfcomm0" value="{{ $configs['impresora_puerto'] ?? '' }}">
                     </div>
-                    <p class="help-text">
-                        Para la <strong>MPT-II por Bluetooth</strong>: empareja (PIN <code>0000</code>) y crea el
-                        puerto COM saliente. Por USB, el puerto que muestre el Administrador de dispositivos.
-                    </p>
                 </div>
 
                 <div class="canal-canales" data-canal="red">
